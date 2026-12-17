@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How much can we compress a Minecraft server?</title>
-  <meta name="description" content="How Iron Ingot got a Minecraft 1.21.8 server down to about 7 MB of RAM, starting from how vanilla Minecraft stores a world: keep only edits, use a tiny chunk cache, collapse uniform sections, sample noise on a coarse grid, and drop the runtime overhead.">
+  <meta name="description" content="How I got a Minecraft 1.21.8 server down to about 7 MB of RAM, with notes and clips from 12 devlogs, interactive diagrams, and a 3D world.">
   <meta name="theme-color" content="#1a1a1a">
   <meta property="og:title" content="How much can we compress a Minecraft server?">
-  <meta property="og:description" content="The reasoning that took a Minecraft server from gigabytes of heap to about 7 MB of RAM, with interactive examples and a 3D world.">
+  <meta property="og:description" content="Getting a Minecraft 1.21.8 server from gigabytes of heap down to about 7 MB of RAM, with devlog clips, screenshots, and interactive demos.">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/png" href="assets/server-icon.png">
   <link rel="stylesheet" href="styles.css">
@@ -25,16 +25,12 @@
               <span class="hl">server?</span>
             </span>
           </h1>
-          <p class="hero-lead">A normal Minecraft server is given 2 to 4 GB of heap. Iron Ingot runs a 1.21.8 world in about <strong>7 MB</strong>. This is how we got there: what vanilla keeps in memory, which parts can be rebuilt instead of stored, and what it took to make rebuilding cheap enough to rely on.</p>
-          <div class="hero-badges">
-            <span class="mc-badge mc-badge--green">Runs on as low as ~7 MB of RAM</span>
-            <span class="mc-badge mc-badge--blue">Minecraft 1.21.8</span>
-          </div>
+          <p class="hero-lead">A normal Minecraft server usually gets 2 to 4 GB of RAM. Iron Ingot runs a 1.21.8 survival world in about <strong>7 MB</strong>. Here's why vanilla eats so much memory, and the shortcuts I used to get around it.</p>
           <figure class="game-shot">
             <img src="assets/irongingot-gameplay.png" alt="Two players standing on wooden planks in a grassy Minecraft landscape on an Iron Ingot server." width="1320" height="932">
             <figcaption>
-              <span>Real gameplay on a vanilla 1.21.8 client.</span>
-              <span>Screenshot from the Iron Ingot repo.</span>
+              <span>Running on a vanilla 1.21.8 client.</span>
+              <span>Two players on an Iron Ingot server.</span>
             </figcaption>
           </figure>
         </div>
@@ -47,13 +43,13 @@
               <button type="button" data-mode="iron">Iron Ingot</button>
             </div>
           </div>
-          <p class="ram-card-copy" id="ramCopy">Each tile is <strong>10 MB</strong>, so the whole grid is <strong>4 GB</strong>. A Minecraft server is often given 2 to 4 GB of heap, and it can fill most of that once chunks and players load. Switch to Iron Ingot to see its side.</p>
+          <p class="ram-card-copy" id="ramCopy">Each tile is <strong>10 MB</strong> (<strong>4 GB</strong> total). A vanilla server is typically given 2 to 4 GB of heap and fills most of it as players explore.</p>
           <div class="ram-grid is-all" id="ramGrid" role="img" aria-label="A grid of 400 tiles representing 4 GB. All 400 tiles are lit for Minecraft's 4 GB heap."></div>
           <div class="ram-readouts ram-readouts--two">
             <div>
               <span id="ramStatLeftLabel">typical heap</span>
               <strong id="ramStatLeft">2 to 4 <small>GB</small></strong>
-              <em id="ramStatLeftNote">raised as players and chunks load</em>
+              <em id="ramStatLeftNote">grows as players and chunks load</em>
             </div>
             <div>
               <span id="ramStatRightLabel">chunks in view</span>
@@ -61,7 +57,7 @@
               <em id="ramStatRightNote">view distance 10, one player</em>
             </div>
           </div>
-          <p class="ram-footnote" id="ramFootnote">Usual heap range for a vanilla Java server. The 441 chunks are a 21×21 square around one player before any other memory is counted.</p>
+          <p class="ram-footnote" id="ramFootnote">Typical heap for vanilla Java. One player at view distance 10 loads a 21×21 grid of chunks before anything else is counted.</p>
         </aside>
       </div>
     </section>
@@ -69,8 +65,8 @@
     <section class="chapter" id="vanilla">
       <div class="section-head section-head--doodle reveal">
         <div class="section-head-copy">
-          <h2>First, look at what Minecraft keeps in memory</h2>
-          <p class="section-lead">A vanilla Java server keeps every chunk near a player in memory and stores the world on disk as region files. A chunk is a 16×16 block column. The terrain part is 20 sections tall, and each section is 16×16×16 blocks. Vanilla packs block states into paletted arrays, then adds lighting, heightmaps, entities and block entities on top.</p>
+          <h2>What vanilla keeps in memory</h2>
+          <p class="section-lead">Vanilla Java holds every chunk near a player in RAM and saves the world to disk as region files. Each chunk is a 16×16 column made of twenty 16×16×16 terrain sections. Even with paletted block arrays, you still have lighting, heightmaps, mobs, and block entities sitting on top.</p>
         </div>
         <figure class="doodle doodle--question">
           <img src="assets/doodles/confused.png" alt="A confused blocky character next to a question mark." width="321" height="337">
@@ -80,28 +76,47 @@
       <div class="vanilla-facts reveal">
         <div><span>View distance 10</span><strong>441</strong><small>chunks in a 21×21 square around one player</small></div>
         <div><span>Blocks per chunk</span><strong>81,920</strong><small>20 sections × 4,096 positions</small></div>
-        <div><span>Raw 16-bit IDs</span><strong>160 KiB</strong><small>per chunk if every position took a plain uint16_t</small></div>
-        <div><span>The same for that view</span><strong>~69 MiB</strong><small>441 chunks of raw IDs, before lighting, entities or Java</small></div>
+        <div><span>Unpacked 16-bit IDs</span><strong>160 KiB</strong><small>per chunk as plain uint16_t</small></div>
+        <div><span>One player's view</span><strong>~69 MiB</strong><small>441 chunks of raw IDs, before lighting, mobs, or Java</small></div>
       </div>
 
       <div class="vanilla-grid reveal">
         <div class="prose">
-          <p>Those last two numbers are why a server is usually given 2 to 4 GB of heap. Palettes shrink the block arrays, but lighting, entities, block entities, generation buffers, the JVM and extra players all add to it. The exact figure depends on the server, and none of it is small.</p>
-          <p>We used that as the starting point and asked which parts of the cost are actually needed. The answers came in order, because each one only works if the next one holds up.</p>
+          <p>Palettes shrink the raw block arrays, but lighting, entities, block entities, generation buffers, the JVM itself, and extra players pile up fast. That's why most servers start with a few gigabytes of heap.</p>
+          <p>To get down to ~7 MB, I had to cut that cost piece by piece. Most of these tricks depend on each other:</p>
         </div>
         <div class="path-grid">
-          <a class="path-card" href="#regenerate"><span>1</span><h3>Does terrain need to be stored?</h3><p>No. A seed and a generator can rebuild it. Keep only what players change.</p></a>
-          <a class="path-card" href="#worldgen"><span>2</span><h3>How is a chunk rebuilt?</h3><p>Shape the heights, carve caves, place ores, then add features like trees.</p></a>
-          <a class="path-card" href="#edits"><span>3</span><h3>What actually gets saved?</h3><p>Only block edits, players, mobs and changed block states.</p></a>
-          <a class="path-card" href="#factory"><span>4</span><h3>Does every chunk stay in memory?</h3><p>No. Build one, send it, then reuse its slot for the next one.</p></a>
-          <a class="path-card" href="#sections"><span>5</span><h3>Does every section need an array?</h3><p>No. All-air and all-stone sections can be one value.</p></a>
-          <a class="path-card" href="#samples"><span>6</span><h3>Does every block need a noise call?</h3><p>No. Sample a 4×4×4 grid and interpolate between the points.</p></a>
-          <a class="path-card" href="#threads"><span>7</span><h3>Who does the work at once?</h3><p>A few small threads: streamer, workers, pool and per-client senders.</p></a>
-          <a class="path-card" href="#packets"><span>8</span><h3>How does a packet travel?</h3><p>Socket loop, handler, send queue, then a sender thread.</p></a>
-          <a class="path-card" href="#wire"><span>9</span><h3>Can the bytes get smaller?</h3><p>Yes. VarInts shrink small numbers and zlib compresses large packets.</p></a>
-          <a class="path-card" href="#memory"><span>10</span><h3>Does the runtime need a JVM?</h3><p>No. Plain C, a static musl build and small thread stacks do the job.</p></a>
+          <a class="path-card" href="#regenerate"><span>1</span><h3>Stop storing terrain</h3><p>Regenerate unedited land from the seed and only keep player edits.</p></a>
+          <a class="path-card" href="#worldgen"><span>2</span><h3>Rebuild chunks on demand</h3><p>Shape height, carve caves, place ores, and add trees from coordinates.</p></a>
+          <a class="path-card" href="#edits"><span>3</span><h3>Save only the diff</h3><p>Store block changes, players, mobs, and modified block states.</p></a>
+          <a class="path-card" href="#factory"><span>4</span><h3>Don't hold the world in RAM</h3><p>Build a chunk, send it, and overwrite its slot for the next one.</p></a>
+          <a class="path-card" href="#sections"><span>5</span><h3>Skip uniform sections</h3><p>All-air and all-stone sections only need one value, not an array.</p></a>
+          <a class="path-card" href="#samples"><span>6</span><h3>Sample noise coarsely</h3><p>Evaluate a 4×4×4 grid and interpolate the blocks in between.</p></a>
+          <a class="path-card" href="#threads"><span>7</span><h3>Split up the threads</h3><p>Use a few small threads for streaming, generation, and sending.</p></a>
+          <a class="path-card" href="#packets"><span>8</span><h3>Queue outgoing packets</h3><p>Read on the socket loop, update state, and let sender threads flush replies.</p></a>
+          <a class="path-card" href="#wire"><span>9</span><h3>Shrink the wire format</h3><p>VarInts keep small numbers short and zlib compresses large packets.</p></a>
+          <a class="path-card" href="#memory"><span>10</span><h3>Drop the JVM</h3><p>Plain C, a static musl build, and small thread stacks.</p></a>
         </div>
       </div>
+
+      <aside class="devlog-card devlog-card--split reveal">
+        <figure class="devlog-media">
+          <div class="devlog-frame">
+            <video controls preload="none" playsinline poster="assets/devlogs/1372-poster.jpg" width="960" height="540">
+              <source src="assets/devlogs/video/1372.mp4" type="video/mp4">
+              Your browser can't play this clip.
+            </video>
+          </div>
+          <figcaption>The first devlog. The fork could already connect to a vanilla client.</figcaption>
+        </figure>
+        <div class="devlog-copy">
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 01</span><time datetime="2026-06-03">June 3, 2026</time><span>2h 22m logged</span></p>
+          <h3>It started as a tiny fork</h3>
+          <blockquote class="devlog-quote">“where it all starts… this is where the project is as of joining stardance! Been mainly working on making stuff easier to update and improving the build process so far. Next up: THE NETHER”</blockquote>
+          <p>I started Iron Ingot by forking Bareiron, a tiny Minecraft server by PortalRunner. It couldn't do much yet, but it already spoke to a vanilla 1.21.8 client. Over the next 17 days and 12 devlogs, I built it out into a survival server while trying to keep it around 7 MB.</p>
+          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/1372" target="_blank" rel="noopener">read devlog 1 on Stardance <span aria-hidden="true">↗</span></a>
+        </div>
+      </aside>
 
       <div class="vanilla-labs reveal">
         <div class="lab-card vanilla-view-lab" id="vanillaViewLab">
@@ -113,7 +128,7 @@
               <canvas id="vanillaViewCanvas" width="520" height="520" role="img" aria-label="A grid of chunks around a player. Bright cells are loaded chunks."></canvas>
             </div>
             <div class="vanilla-view-side">
-              <p class="lab-copy">A player loads a square of chunks centered on the chunk they stand in. At view distance 10 that is a 21×21 square. Drag the slider to see how fast the view grows.</p>
+              <p class="lab-copy">A player loads a square of chunks centered on themselves—21×21 at view distance 10. Because it's a square, bumping view distance up scales quadratically.</p>
               <label class="range-field">
                 <span>View distance <strong id="vdValue">10</strong></span>
                 <input id="vanillaViewRange" type="range" min="2" max="16" step="1" value="10" aria-label="View distance in chunks">
@@ -128,7 +143,7 @@
                   <strong id="vdMemory">69.0 <small>MiB</small></strong>
                 </div>
               </div>
-              <p class="lab-copy" id="vdNote">The 160 KiB per chunk figure assumes a plain 16-bit ID for every block. It is only the block array. Lighting, heightmaps, entities and the JVM all sit on top of it.</p>
+              <p class="lab-copy" id="vdNote">160 KiB per chunk assumes a plain 16-bit ID per block. That's just the block array—lighting, heightmaps, entities, and the JVM all sit on top.</p>
             </div>
           </div>
         </div>
@@ -150,7 +165,7 @@
             </div>
             <div class="anatomy-copy">
               <h4 id="anatomyTitle">Block states</h4>
-              <p id="anatomyText">Each chunk has 20 stored terrain sections of 16×16×16 blocks, so 81,920 positions. Raw uint16_t IDs take 8 KiB per section, or 160 KiB per chunk. Palettes shrink this: a section with a few block types only needs a short palette and fewer bits per block when it is sent.</p>
+              <p id="anatomyText">Each chunk has 20 terrain sections of 16×16×16 blocks (81,920 positions). Plain uint16_t IDs take 8 KiB per section, or 160 KiB per chunk. Palettes shrink this when a section only uses a few block types.</p>
               <div class="anatomy-metric">
                 <strong id="anatomyMetric">160 KiB</strong>
                 <span id="anatomyMetricLabel">raw 16-bit IDs per chunk</span>
@@ -163,14 +178,14 @@
 
     <section class="chapter" id="regenerate">
       <div class="section-head reveal">
-        <h2>Step one: stop storing terrain</h2>
-        <p class="section-lead">The first question was whether unedited terrain needs to be saved at all. Minecraft generation is deterministic: the same seed, coordinates and generator produce the same chunk. A saved chunk is then just a cache of something we can recreate. So the first move was to throw the terrain away and keep only the seed and the player edits.</p>
+        <h2>1. Stop storing terrain</h2>
+        <p class="section-lead">Unedited terrain doesn't actually need to be saved. World generation is deterministic: feed the same seed and coordinates into the generator and you get the exact same chunk back. So Iron Ingot throws unedited terrain away and only keeps the seed and player edits.</p>
       </div>
 
       <div class="two-col reveal">
         <div class="prose">
-          <p>That split works because most of the world is never touched. A player might mine a few hundred blocks and build a house, while millions of blocks around them stay exactly as generated. The seed lives in <code>server.conf</code>. <code>world.json</code> keeps player edits, players, persistent mobs and special block states tied to edits. The ground itself is not saved.</p>
-          <p>The catch is CPU. Loading a chunk now means generating it instead of reading it from disk, so generation has to become very cheap. Later steps deal with that. First, test the assumption: click a chunk, forget the terrain, then rebuild it from the seed. The fingerprint should not change.</p>
+          <p>Most of a Minecraft world never gets touched. A player might mine a few hundred blocks and build a house while millions of blocks around them stay untouched. Here, the seed lives in <code>server.conf</code>, and <code>world.json</code> only saves block edits, players, persistent mobs, and modified block states. The ground itself isn't saved anywhere.</p>
+          <p>The tradeoff is CPU: loading a chunk means generating it again instead of reading it from disk, so generation has to be fast. Try wiping the map and rebuilding it from the seed—the chunk hash comes back identical.</p>
           <div class="formula-card" aria-label="World generation formula">
             <span class="formula-part">seed</span>
             <span class="formula-op">+</span>
@@ -198,7 +213,7 @@
             <div class="amnesia-fog" id="amnesiaFog" aria-hidden="true">
               <div>
                 <strong>Terrain forgotten</strong>
-                <span>Only the seed and the chunk coordinates are left.</span>
+                <span>Only the seed and chunk coordinates are left.</span>
               </div>
             </div>
             <span class="map-hint">click a chunk</span>
@@ -217,16 +232,16 @@
 
     <section class="chapter" id="worldgen">
       <div class="section-head reveal">
-        <h2>Step two: build a chunk from the seed</h2>
-        <p class="section-lead">With terrain no longer stored, every chunk has to come back out of the generator. The generator runs the same pipeline every time: shape the heights from noise, pick the surface, carve caves, place ores, then add features. The seed and the chunk coordinates are the only inputs.</p>
+        <h2>2. Build chunks from the seed</h2>
+        <p class="section-lead">Every chunk goes through the same pipeline from scratch: shape the heightmap from noise, lay down the surface, carve caves, scatter ores, and place features. Nothing goes in except the seed and chunk coordinates.</p>
       </div>
 
       <div class="chunk-shell reveal">
         <div class="gl-stage">
           <canvas id="chunkCanvas" width="1280" height="800" tabindex="0" role="img" aria-label="Interactive 3D chunk that builds through terrain, caves, ores and trees. Drag to orbit and scroll to zoom."></canvas>
           <div class="stage-fallback" id="chunkFallback" hidden>
-            <strong>WebGL 2 is not available in this browser.</strong>
-            <span>The 3D chunk builder needs WebGL 2. The other examples on this page still work.</span>
+            <strong>WebGL 2 isn't available in this browser.</strong>
+            <span>This 3D demo needs WebGL 2.</span>
           </div>
         </div>
         <aside class="chunk-panel">
@@ -246,15 +261,77 @@
       </div>
 
       <div class="prose reveal chunk-note">
-        <p>After the terrain pass, the real generator places structures before vegetation: villages, mineshafts, dungeons, strongholds and nether fortresses. Each one is found from deterministic cells, then trees, grass and surface details fill in around them. Every step is a pure function of the seed, so nothing in this chunk needs to be saved.</p>
+        <p>The real server also places structures between terrain and vegetation—villages, mineshafts, dungeons, strongholds, and Nether fortresses—using deterministic grid cells before adding trees and grass around them. Since every pass only depends on the seed, none of it has to be saved.</p>
+      </div>
+
+      <aside class="devlog-card devlog-card--split reveal">
+        <figure class="devlog-media">
+          <div class="devlog-collage">
+            <figure><img src="assets/devlogs/3838-1.webp" alt="A salmon swimming underwater between stone blocks and seagrass." width="872" height="732" loading="lazy"><figcaption>Fish mobs</figcaption></figure>
+            <figure><img src="assets/devlogs/3838-2.webp" alt="A tall dark Nether fortress tower rising into purple fog." width="991" height="795" loading="lazy"><figcaption>Nether towers</figcaption></figure>
+            <figure><img src="assets/devlogs/3838-3.webp" alt="A piglin standing on blackstone beside a lava lake in the Nether." width="769" height="826" loading="lazy"><figcaption>Piglins</figcaption></figure>
+            <figure><img src="assets/devlogs/3838-4.webp" alt="An End portal with eyes of ender active in a stronghold room lit by torches." width="1124" height="858" loading="lazy"><figcaption>Stronghold portal</figcaption></figure>
+          </div>
+          <figcaption>Screenshots from June 7: fish, a Nether tower, a piglin, and a stronghold portal.</figcaption>
+        </figure>
+        <div class="devlog-copy">
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 07</span><time datetime="2026-06-07">June 7, 2026</time><span>5h 30m logged</span></p>
+          <h3>Fish, towers and a huge devlog</h3>
+          <blockquote class="devlog-quote">“FISH! Fish mobs now spawn in water, and drop fish that you can cook… I also worked on nether structures! 2 different type of structures can now spawn in the nether: towers based on fortresses, and those places where the piglings live.”</blockquote>
+          <p>Big update: fish with their own pathfinding, piglins with trading, underground strongholds with End portals, plus farming and bread. Two days later, devlog 8 added bows, ender pearls, the End, endermen, and dungeons with loot.</p>
+          <div class="devlog-links">
+            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/3838" target="_blank" rel="noopener">read devlog 7 <span aria-hidden="true">↗</span></a>
+            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/4847" target="_blank" rel="noopener">read devlog 8 <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </aside>
+
+      <div class="devlog-pair reveal">
+        <aside class="devlog-card">
+          <figure class="devlog-media">
+            <div class="devlog-frame">
+              <video controls preload="none" playsinline poster="assets/devlogs/2235-poster.jpg" width="960" height="540">
+                <source src="assets/devlogs/video/2235.mp4" type="video/mp4">
+                Your browser can't play this clip.
+              </video>
+            </div>
+            <figcaption>Testing a village house with a debug view.</figcaption>
+          </figure>
+          <div class="devlog-copy">
+            <p class="devlog-meta"><span class="devlog-tag">Devlog 04</span><time datetime="2026-06-05">June 5, 2026</time><span>3h 12m logged</span></p>
+            <h3>Structures before the Nether</h3>
+            <blockquote class="devlog-quote">“to make the nether cool, i need some more systems in place! so i started working on structures!”</blockquote>
+            <p>Villages and wooden tunnels started spawning around the world, with some structures adapting to the terrain underneath. Most of the time went into fighting the Minecraft client over chest and door data—one tiny mismatch and it immediately kicks you.</p>
+            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/2235" target="_blank" rel="noopener">read devlog 4 on Stardance <span aria-hidden="true">↗</span></a>
+          </div>
+        </aside>
+
+        <aside class="devlog-card">
+          <figure class="devlog-media">
+            <div class="devlog-frame">
+              <video controls preload="none" playsinline poster="assets/devlogs/7211-poster.jpg" width="960" height="540">
+                <source src="assets/devlogs/video/7211.mp4" type="video/mp4">
+                Your browser can't play this clip.
+              </video>
+            </div>
+            <figcaption>A village using connected blocks and vanilla NBT buildings.</figcaption>
+          </figure>
+          <div class="devlog-copy">
+            <p class="devlog-meta"><span class="devlog-tag">Devlog 10</span><time datetime="2026-06-13">June 13, 2026</time><span>6h 45m logged</span></p>
+            <h3>Real vanilla buildings from NBT</h3>
+            <blockquote class="devlog-quote">“This took WAY longer than i thought, but… the server can now read and load vanilla buildings from the nbt data!!! Wohoo!!!”</blockquote>
+            <p>The server could finally load real Minecraft structure files instead of only hand-coded ones. This update also added connected fences, glass panes, hanging lanterns, and villager jobs/outfits/trading, plus fixes for a few GitHub bug reports and better terrain blending.</p>
+            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/7211" target="_blank" rel="noopener">read devlog 10 on Stardance <span aria-hidden="true">↗</span></a>
+          </div>
+        </aside>
       </div>
     </section>
 
     <section class="chapter" id="edits">
       <div class="section-head section-head--doodle reveal">
         <div class="section-head-copy">
-          <h2>Step three: save only the edits</h2>
-          <p class="section-lead">A rebuilt chunk is identical to the original until a player changes something. Breaking a block, placing a block, opening a chest or moving an item are the only things that have to survive a restart. Walk around the chunk below, break or place some blocks, then restart the server and watch the terrain come back from the seed with your edits replayed on top.</p>
+          <h2>3. Save only the edits</h2>
+          <p class="section-lead">Until a player touches a chunk, regenerating it gives you the exact same blocks. Breaking or placing blocks, opening chests, and moving items are the only things that need to survive a restart. Try editing the chunk below and hitting restart—the land regenerates from the seed and your edits get replayed on top.</p>
         </div>
         <figure class="doodle doodle--save">
           <img src="assets/doodles/save-block.png" alt="A blocky miner with a pickaxe putting a mined block into a box." width="314" height="323">
@@ -277,8 +354,8 @@
             <button type="button" data-key="Space" aria-label="Jump">Jump</button>
           </div>
           <div class="stage-fallback" id="editFallback" hidden>
-            <strong>WebGL 2 is not available in this browser.</strong>
-            <span>The first-person 3D chunk needs WebGL 2. The other examples on this page still work.</span>
+            <strong>WebGL 2 isn't available in this browser.</strong>
+            <span>This first-person 3D demo needs WebGL 2.</span>
           </div>
         </div>
         <aside class="edit-panel">
@@ -290,20 +367,39 @@
           <div class="edit-controls">
             <button class="btn btn--small btn--primary" id="editRestart" type="button">Restart server</button>
           </div>
-          <p class="lab-copy">Click the world to capture the mouse. Left click breaks a block and right click places planks. On a touch screen, drag to look, tap to break and hold to place. Block 0 removes a block and block 19 places planks. Only these entries are written to <code>world.json</code>. The seed lives in <code>server.conf</code>, and the terrain around the edits is generated again on load.</p>
+          <p class="lab-copy">Click inside to lock the mouse. Left click breaks a block, right click places planks (touch: drag to look, tap to break, hold to place). Block 0 is air and block 19 is planks. Only these entries go into <code>world.json</code>; everything else regenerates from the seed in <code>server.conf</code>.</p>
         </aside>
       </div>
 
       <div class="prose reveal edit-note">
-        <p><code>world.json</code> also stores players, persistent mobs and interactive block states that are tied to a block change. Generated terrain, trees and ores are never written. That is why the file stays small even when the world is huge.</p>
+        <p><code>world.json</code> also holds players, persistent mobs, and interactive block states tied to edited blocks. Generated terrain, trees, and ores are never written, so the save file stays tiny even in a huge world.</p>
       </div>
+
+      <aside class="devlog-card devlog-card--split reveal">
+        <figure class="devlog-media">
+          <div class="devlog-frame">
+            <video controls preload="none" playsinline poster="assets/devlogs/5925-poster.jpg" width="960" height="540">
+              <source src="assets/devlogs/video/5925.mp4" type="video/mp4">
+              Your browser can't play this clip.
+            </video>
+          </div>
+          <figcaption>Spiders, creepers, shields, and sound from the same devlog that switched saves to JSON.</figcaption>
+        </figure>
+        <div class="devlog-copy">
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 09</span><time datetime="2026-06-11">June 11, 2026</time><span>6h 43m logged</span></p>
+          <h3>Dumping the old binary saves</h3>
+          <blockquote class="devlog-quote">“i finally dumped the binary format that the original bareiron used for saving. It SUCKED. It was unreliable and hard to work with. So i just went to a json solution… This change also fixes a bug with chest data getting corrupted!”</blockquote>
+          <p>Bareiron's binary save format kept corrupting chest data and was painful to debug. Switching to <code>world.json</code> fixed that and made saves easy to inspect. That same update added spiders, creepers, skeletons, shields, and sound packets.</p>
+          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/5925" target="_blank" rel="noopener">read devlog 9 on Stardance <span aria-hidden="true">↗</span></a>
+        </div>
+      </aside>
     </section>
 
     <section class="chapter chapter--wide" id="factory">
       <div class="section-head section-head--doodle reveal">
         <div class="section-head-copy">
-          <h2>Step four: stop keeping every chunk in memory</h2>
-          <p class="section-lead">If terrain can be rebuilt, the server only needs a chunk long enough to serialize and send it. A player who stands still does not need a permanent copy of every chunk in view, and the client already has its own copy. So why keep a whole world array in RAM at all?</p>
+          <h2>4. Don't keep every chunk in RAM</h2>
+          <p class="section-lead">Once terrain is cheap to rebuild, the server only needs a chunk long enough to serialize and send it. The client already keeps its own copy of everything in view, so there's no reason for the server to hold the whole world in RAM.</p>
         </div>
         <figure class="doodle doodle--get-in">
           <img src="assets/doodles/get-in.png" alt="A blocky character shoving chunk blocks into a box with a speech bubble that says Get in!" width="437" height="481">
@@ -312,16 +408,16 @@
 
       <div class="reason-grid reveal">
         <div class="reason-card">
-          <h3>Keep a scratch cache, not a world</h3>
-          <p>Chunks are generated, serialized and sent, then their slot is free to overwrite. With a 5×5 view the client has 25 chunks, but the server only needs 24 slots to hand them off one at a time. The client keeps its own copy.</p>
+          <h3>A 24-slot scratch cache</h3>
+          <p>Chunks get built, serialized, and sent, then their slot is overwritten. Even when a client holds 25 chunks in a 5×5 view, the server only keeps 24 slots around to hand them off.</p>
         </div>
         <div class="reason-card">
-          <h3>Generate before it is asked for</h3>
-          <p>One to six background workers fill the same cache when the request queue is empty, so the streamer often finds the next chunk already built.</p>
+          <h3>Background pre-generation</h3>
+          <p>One to six worker threads fill the same cache whenever the request queue is empty, so the streamer often finds the next chunk already ready.</p>
         </div>
         <div class="reason-card">
-          <h3>Spread the work across ticks</h3>
-          <p>The streamer sends up to 10 chunks per 20 ms cycle and drops to 4 when there is a backlog. That keeps one tick from waiting on the whole view.</p>
+          <h3>Rate-limited streaming</h3>
+          <p>The streamer sends up to 10 chunks per 20 ms cycle (dropping to 4 when there's a backlog), so loading a view doesn't stall a tick.</p>
         </div>
       </div>
 
@@ -335,8 +431,8 @@
               <button type="button" class="icon-btn" id="resetView" aria-label="Reset camera" title="Reset camera">⌂</button>
             </div>
             <div class="stage-fallback" id="webglFallback" hidden>
-              <strong>WebGL 2 is not available in this browser.</strong>
-              <span>The 3D view needs WebGL 2. The other examples on this page still work.</span>
+              <strong>WebGL 2 isn't available in this browser.</strong>
+              <span>This 3D view needs WebGL 2.</span>
             </div>
           </div>
 
@@ -361,7 +457,7 @@
         <aside class="factory-hud" aria-label="Chunk cache">
           <div class="hud-block">
             <div class="cache-grid" id="cacheGrid" aria-hidden="true"></div>
-            <p class="hud-hint">Each tile is one of 24 cache slots. Once a chunk is built and sent to the client, its slot is reused for the next one.</p>
+            <p class="hud-hint">24 cache slots. Once a chunk is built and sent, its slot gets reused for the next one.</p>
           </div>
         </aside>
       </div>
@@ -369,8 +465,8 @@
 
     <section class="chapter" id="sections">
       <div class="section-head reveal">
-        <h2>Step five: shrink the chunks that do exist</h2>
-        <p class="section-lead">A cached chunk still has to exist as real data while it is serialized. The plain layout is one 16-bit ID per block: 8 KiB per section, 160 KiB per chunk. But most sections above the surface are all air, and most below it are all stone. Storing 4,096 copies of the same ID is wasteful, so the next question was whether a section needs an array at all.</p>
+        <h2>5. Shrink the chunks that are in memory</h2>
+        <p class="section-lead">Even a temporary chunk has to sit in memory while it's built and serialized. Storing a 16-bit ID for every block takes 8 KiB per section, or 160 KiB per chunk. Most sections above ground are all air and most below are all stone, so allocating 4,096 copies of the same ID is a waste.</p>
       </div>
 
       <div class="two-col two-col--reverse reveal">
@@ -402,24 +498,24 @@
           </div>
 
           <div class="section-stack" id="sectionStack" aria-label="Twenty chunk sections"></div>
-          <p class="stack-hint">Click a section to collapse or expand it. A mixed section allocates 4,096 × uint16_t, which is 8 KiB. A uniform section stores one value and costs 2 bytes.</p>
+          <p class="stack-hint">Click a section to toggle it. Mixed sections allocate 4,096 × uint16_t (8 KiB); uniform sections store a single 2-byte value.</p>
         </div>
 
         <div class="prose">
-          <p>Each section has 4,096 block positions. Stored as <code>uint16_t</code> IDs, that is <strong>8 KiB per section</strong>, or <strong>160 KiB per chunk</strong> for 20 sections.</p>
-          <p>Only sections that contain more than one block type get an 8 KiB array. A uniform section stores one 16-bit value and a null pointer. In a rolling-hills chunk, 15 of the 20 sections are usually uniform, so the meter starts at 40 KiB instead of 160 KiB. A void world is almost entirely uniform, and a flat world has only a few mixed layers.</p>
+          <p>Each section has 4,096 block positions. As plain <code>uint16_t</code> IDs, that's <strong>8 KiB per section</strong>, or <strong>160 KiB per chunk</strong> across 20 sections.</p>
+          <p>Only sections with more than one block type get an 8 KiB array. A uniform section just stores one 16-bit ID and a null pointer. In normal rolling hills, about 15 of the 20 sections are uniform, dropping the chunk from 160 KiB down to 40 KiB.</p>
           <div class="fact-stack">
             <div class="fact">
-              <strong>8 KiB in memory</strong>
-              <span>A mixed section allocates 4,096 <code>uint16_t</code> values. A uniform section keeps a single ID and no array at all.</span>
+              <strong>8 KiB only when mixed</strong>
+              <span>Mixed sections allocate 4,096 <code>uint16_t</code> values. Uniform sections keep one ID and no array at all.</span>
             </div>
             <div class="fact">
-              <strong>Smaller on the wire</strong>
-              <span>Block IDs are <code>uint16_t</code>. Iron Ingot has 493 block types, which fits in a 9-bit field with room for 511. When a mixed section is sent, it goes out as a palette plus one byte per block, 4 KiB, and the whole packet is then compressed with zlib. A uniform section goes out as one palette entry.</span>
+              <strong>Smaller over the network</strong>
+              <span>Iron Ingot has 493 block types (fitting in 9 bits). Mixed sections go out as a palette plus 1 byte per block (4 KiB), then get zlib-compressed. Uniform sections are a single palette entry.</span>
             </div>
             <div class="fact">
-              <strong>Block states and edits are stored separately</strong>
-              <span>Doors, stairs, chests and similar blocks store their state as a small bitfield in a hash table keyed by position. Player edits go into <code>block_changes[]</code> with coordinates, block ID and dimension, then get applied over generated terrain on load.</span>
+              <strong>Edits and block states stay separate</strong>
+              <span>Doors, stairs, and chests store their extra state as a small bitfield in a hash table keyed by position. Player edits go into <code>block_changes[]</code> and get applied over generated terrain on load.</span>
             </div>
           </div>
         </div>
@@ -429,8 +525,8 @@
     <section class="chapter" id="samples">
       <div class="section-head section-head--doodle reveal">
         <div class="section-head-copy">
-          <h2>Step six: make rebuilding a chunk cheap</h2>
-          <p class="section-lead">Saving terrain only works if generating it is fast. Sampling cave and ore noise at every block means 4,096 positions times two fields, or 8,192 noise calls per section. Multiply by 20 sections and 441 chunks near a player, and loading a view turns into seconds of CPU. The next question was how much of that detail really needs its own noise call.</p>
+          <h2>6. Make chunk generation cheap</h2>
+          <p class="section-lead">Throwing terrain away only pays off if rebuilding it is fast. Running cave and ore noise at every block means 4,096 positions × 2 fields—8,192 noise calls per section. Across 20 sections and 441 chunks, that turns into seconds of CPU, and most blocks don't need their own noise call.</p>
         </div>
         <figure class="doodle doodle--smart">
           <img src="assets/doodles/did-smart.png" alt="A doodle character holding up a wrench with a speech bubble that says I did smart." width="375" height="356">
@@ -447,7 +543,7 @@
             </div>
           </div>
           <div class="sample-controls">
-            <h3 class="lab-title">Try different sample spacings</h3>
+            <h3 class="lab-title">Sample spacing</h3>
             <div class="segmented segmented--wrap" id="sampleSpacing" role="group" aria-label="Density sample spacing">
               <button type="button" data-s="1">Every block</button>
               <button type="button" data-s="2">Every 2</button>
@@ -471,7 +567,7 @@
                 <small>8,192 → 128 at spacing 4</small>
               </div>
             </div>
-            <p class="sample-caption" id="sampleCaption">A 4×4×4 grid takes 64 samples per field and interpolates the other 4,032 positions. The overall shape stays smooth, without evaluating the noise at every block.</p>
+            <p class="sample-caption" id="sampleCaption">A 4×4×4 grid takes 64 samples per field and interpolates the other 4,032 positions. Shapes stay smooth without evaluating noise on every block.</p>
             <div class="sample-legend">
               <span><i class="sample-dot"></i>sampled value</span>
               <span><i class="sample-cell"></i>interpolated cells</span>
@@ -486,7 +582,7 @@
             <h3 class="lab-title">8 corners make a cell</h3>
           </div>
           <canvas id="interpCanvas" width="460" height="330" role="img" aria-label="A rotating cube showing the eight sampled corners of a 4 by 4 by 4 density cell and a probe point that moves inside it."></canvas>
-          <p class="lab-copy">Each 4×4×4 cell stores 8 corner samples. Every block inside blends those corners along x, then z, then y. That blend is trilinear interpolation. Drag the cube to rotate it.</p>
+          <p class="lab-copy">Each 4×4×4 cell stores 8 corner samples and blends them along x, z, and y (trilinear interpolation). Drag the cube to rotate.</p>
         </div>
         <div class="bench-card" id="benchCard">
           <div class="lab-top">
@@ -502,15 +598,25 @@
             <div class="bench-track"><div class="bench-bar bench-bar--after"></div></div>
             <strong>128 calls</strong>
           </div>
-          <p class="bench-foot">Noise calls per section for one density field. Interpolating between those samples is what keeps the terrain smooth with so few of them. In the project's C benchmark, full chunk generation runs at about 2.5 to 3.4 ms with current world features, which is what makes on-demand generation practical.</p>
+          <p class="bench-foot">Noise calls per section for caves and ores combined. With interpolation handling the gaps, my C benchmark builds a full chunk in about 2.5 to 3.4 ms with all current world features enabled.</p>
         </div>
       </div>
+
+      <aside class="devlog-card reveal">
+        <div class="devlog-copy">
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 07</span><time datetime="2026-06-07">June 7, 2026</time><span>5h 30m logged</span></p>
+          <h3>The CPU drop</h3>
+          <blockquote class="devlog-quote">“And… last but not least, i reduced cpu usage by 70%!!!!! CRAZY!!! Yes the ram usage is still under 10mb, and now the cpu usage floats around 0.1 to 5% in intense situations.”</blockquote>
+          <p>Cleaning up the hot paths cut CPU usage by 70% while keeping RAM under 10 MB, even after adding fish, Nether structures, piglins, and farming.</p>
+          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/3838" target="_blank" rel="noopener">read devlog 7 on Stardance <span aria-hidden="true">↗</span></a>
+        </div>
+      </aside>
     </section>
 
     <section class="chapter" id="threads">
       <div class="section-head reveal">
-        <h2>Step seven: split the work across a few threads</h2>
-        <p class="section-lead">A server cannot do everything in one place. Iron Ingot spreads the work over a small set of threads, each with one job, and keeps the shared world on the main thread so hot paths do not need locks. Watch one second of server time, then click a lane to read what that thread does.</p>
+        <h2>7. Split work across a few threads</h2>
+        <p class="section-lead">Iron Ingot pushes chunk generation and packet sending onto a handful of small threads, while keeping shared game state on the main thread so hot paths don't have to fight over locks. Click any lane to see what that thread does.</p>
       </div>
 
       <div class="thread-lab lab-card reveal" id="threadLab">
@@ -541,8 +647,8 @@
 
     <section class="chapter" id="packets">
       <div class="section-head reveal">
-        <h2>Step eight: follow a packet through the server</h2>
-        <p class="section-lead">A vanilla 1.21.8 client connects over TCP and speaks protocol 772. After handshake, login and configuration, the connection is in play state. The socket loop reads packets, a handler changes the game state, and the response goes onto the client's send queue. Click a box or send a packet to follow the path.</p>
+        <h2>8. How packets move through the server</h2>
+        <p class="section-lead">A vanilla 1.21.8 client connects over TCP using protocol 772. After handshake, login, and configuration, the socket loop reads packets, updates game state, and drops replies onto that client's send queue.</p>
       </div>
 
       <div class="conn-states reveal" aria-label="Connection states">
@@ -553,82 +659,100 @@
       </div>
 
       <div class="prose reveal packets-note">
-        <p>Every packet is framed as a VarInt length, a VarInt packet ID and its payload. When a client connects, the server sets a compression threshold of 256 bytes. After that, packets above the threshold get a second VarInt for the uncompressed length and a zlib-compressed body. Smaller packets set that length to zero and go through as plain bytes.</p>
+        <p>Every packet is framed with a VarInt length, a VarInt packet ID, and its payload. On login, the server sets a 256-byte compression threshold: anything larger gets an uncompressed-length VarInt and a zlib body, while smaller packets set that length to zero and go through raw.</p>
       </div>
 
       <div class="arch-shell reveal">
-              <div class="arch-board">
-                <div class="lab-top">
-                  <h3 class="lab-title">Follow a packet</h3>
-                  <button class="btn btn--small" id="archPlay" type="button"><span aria-hidden="true">▶</span> Send a packet</button>
-                </div>
+        <div class="arch-board">
+          <div class="lab-top">
+            <h3 class="lab-title">Packet flow</h3>
+            <button class="btn btn--small" id="archPlay" type="button"><span aria-hidden="true">▶</span> Send a packet</button>
+          </div>
 
-                <div class="arch-lane">
-                  <div class="arch-lane-head"><strong>Packet path</strong><span>client to server and back</span></div>
-                  <div class="arch-flow">
-                    <button type="button" class="arch-node" data-arch="client"><span class="node-file">vanilla client</span><strong>Minecraft client</strong><small>protocol 772</small></button>
-                    <span class="arch-arrow" aria-hidden="true">→</span>
-                    <button type="button" class="arch-node is-active" data-arch="socket" aria-pressed="true"><span class="node-file">main.c</span><strong>Socket loop</strong><small>non-blocking sockets</small></button>
-                    <span class="arch-arrow" aria-hidden="true">→</span>
-                    <button type="button" class="arch-node" data-arch="state"><span class="node-file">packets.c</span><strong>handlePacket()</strong><small>updates game state</small></button>
-                    <span class="arch-arrow" aria-hidden="true">→</span>
-                    <button type="button" class="arch-node" data-arch="sender"><span class="node-file">tools.c, async.c</span><strong>Async sender</strong><small>queues outgoing packets</small></button>
-                  </div>
-                </div>
-
-                <div class="arch-lane">
-                  <div class="arch-lane-head"><strong>Every tick</strong><span>20 times per second</span></div>
-                  <div class="arch-flow arch-flow--plain">
-                    <button type="button" class="arch-node arch-node--tick" data-arch="tick"><span class="node-file">procedures.c</span><strong>handleServerTick()</strong><small>time, weather, fluids, mobs, projectiles</small></button>
-                    <button type="button" class="arch-node" data-arch="pool"><span class="node-file">async.c</span><strong>Thread pool</strong><small>parallel player state</small></button>
-                    <button type="button" class="arch-node" data-arch="disk"><span class="node-file">serialize.c</span><strong>world.json</strong><small>edits saved every 15 s</small></button>
-                  </div>
-                </div>
-
-                <div class="arch-lane">
-                  <div class="arch-lane-head"><strong>Chunk path</strong><span>generated on demand</span></div>
-                  <div class="arch-flow arch-flow--chunks">
-                    <button type="button" class="arch-node" data-arch="streamer"><span class="node-file">main.c</span><strong>Chunk streamer</strong><small>checks visible chunks</small></button>
-                    <span class="arch-arrow" aria-hidden="true">→</span>
-                    <button type="button" class="arch-node" data-arch="cache"><span class="node-file">chunk_generator.c</span><strong>LRU cache, 24 chunks</strong><small>small sections</small></button>
-                    <div class="arch-side-note">
-                      <span class="side-arrow" aria-hidden="true">↖</span>
-                      <button type="button" class="arch-node arch-node--mini" data-arch="workers"><span class="node-file">worldgen.c</span><strong>Chunk workers, 1 to 6</strong><small>fill the same cache when idle</small></button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <aside class="arch-detail" id="archDetail" aria-live="polite">
-                <h3 id="archTitle">Socket loop</h3>
-                <div class="arch-files" id="archFiles"></div>
-                <p id="archBody"></p>
-                <ul class="arch-facts" id="archFacts"></ul>
-                <div class="arch-metric">
-                  <strong id="archMetricValue">~0.07%</strong>
-                  <span id="archMetricLabel">idle CPU with poll() in the project's notes</span>
-                </div>
-              </aside>
+          <div class="arch-lane">
+            <div class="arch-lane-head"><strong>Packet path</strong><span>client to server and back</span></div>
+            <div class="arch-flow">
+              <button type="button" class="arch-node" data-arch="client"><span class="node-file">vanilla client</span><strong>Minecraft client</strong><small>protocol 772</small></button>
+              <span class="arch-arrow" aria-hidden="true">→</span>
+              <button type="button" class="arch-node is-active" data-arch="socket" aria-pressed="true"><span class="node-file">main.c</span><strong>Socket loop</strong><small>non-blocking sockets</small></button>
+              <span class="arch-arrow" aria-hidden="true">→</span>
+              <button type="button" class="arch-node" data-arch="state"><span class="node-file">packets.c</span><strong>handlePacket()</strong><small>updates game state</small></button>
+              <span class="arch-arrow" aria-hidden="true">→</span>
+              <button type="button" class="arch-node" data-arch="sender"><span class="node-file">tools.c, async.c</span><strong>Async sender</strong><small>queues outgoing packets</small></button>
             </div>
+          </div>
 
+          <div class="arch-lane">
+            <div class="arch-lane-head"><strong>Every tick</strong><span>20 times per second</span></div>
+            <div class="arch-flow arch-flow--plain">
+              <button type="button" class="arch-node arch-node--tick" data-arch="tick"><span class="node-file">procedures.c</span><strong>handleServerTick()</strong><small>time, weather, fluids, mobs, projectiles</small></button>
+              <button type="button" class="arch-node" data-arch="pool"><span class="node-file">async.c</span><strong>Thread pool</strong><small>parallel player state</small></button>
+              <button type="button" class="arch-node" data-arch="disk"><span class="node-file">serialize.c</span><strong>world.json</strong><small>edits saved every 15 s</small></button>
+            </div>
+          </div>
+
+          <div class="arch-lane">
+            <div class="arch-lane-head"><strong>Chunk path</strong><span>generated on demand</span></div>
+            <div class="arch-flow arch-flow--chunks">
+              <button type="button" class="arch-node" data-arch="streamer"><span class="node-file">main.c</span><strong>Chunk streamer</strong><small>checks visible chunks</small></button>
+              <span class="arch-arrow" aria-hidden="true">→</span>
+              <button type="button" class="arch-node" data-arch="cache"><span class="node-file">chunk_generator.c</span><strong>LRU cache, 24 chunks</strong><small>small sections</small></button>
+              <div class="arch-side-note">
+                <span class="side-arrow" aria-hidden="true">↖</span>
+                <button type="button" class="arch-node arch-node--mini" data-arch="workers"><span class="node-file">worldgen.c</span><strong>Chunk workers, 1 to 6</strong><small>fill the same cache when idle</small></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="arch-detail" id="archDetail" aria-live="polite">
+          <h3 id="archTitle">Socket loop</h3>
+          <div class="arch-files" id="archFiles"></div>
+          <p id="archBody"></p>
+          <ul class="arch-facts" id="archFacts"></ul>
+          <div class="arch-metric">
+            <strong id="archMetricValue">~0.07%</strong>
+            <span id="archMetricLabel">idle CPU with poll()</span>
+          </div>
+        </aside>
+      </div>
+
+      <aside class="devlog-card devlog-card--split reveal">
+        <figure class="devlog-media">
+          <div class="devlog-frame">
+            <video controls preload="none" playsinline poster="assets/devlogs/7997-poster.jpg" width="960" height="540">
+              <source src="assets/devlogs/video/7997.mp4" type="video/mp4">
+              Your browser can't play this clip.
+            </video>
+          </div>
+          <figcaption>A busy village after the recipe book, durability, trading, and packet rewrite.</figcaption>
+        </figure>
+        <div class="devlog-copy">
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 11</span><time datetime="2026-06-15">June 15, 2026</time><span>6h 34m logged</span></p>
+          <h3>Finally smooth multiplayer</h3>
+          <blockquote class="devlog-quote">“but most importantly, a big change in the packet code that makes multiplayer incredibly smooth now.”</blockquote>
+          <p>Most of June 15 went into rewriting how packets get queued and sent so multiplayer stopped feeling janky. The same update added the recipe book, item durability, underwater breathing, critical hits, and villager trading.</p>
+          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/7997" target="_blank" rel="noopener">read devlog 11 on Stardance <span aria-hidden="true">↗</span></a>
+        </div>
+      </aside>
     </section>
 
     <section class="chapter" id="wire">
       <div class="section-head reveal">
-        <h2>Step nine: make the bytes smaller</h2>
-        <p class="section-lead">Streaming chunks is the heaviest thing the server sends. Two tricks keep packets small: VarInts encode common numbers in fewer bytes, and zlib compresses any packet above the threshold after login. Drag through both examples to see what each one saves.</p>
+        <h2>9. Shrink the bytes on the wire</h2>
+        <p class="section-lead">Chunk packets eat up almost all the bandwidth. Minecraft's protocol keeps them smaller with VarInts for small numbers and zlib compression on any packet over 256 bytes after login.</p>
       </div>
 
       <div class="lab-card varint-lab reveal">
-        <h3>Numbers are sent as VarInts</h3>
-        <p class="lab-copy">Packets use VarInts for lengths, IDs and chunk coordinates. Each byte holds 7 bits, and the top bit says if another byte follows. Drag the slider to see how many bytes a number needs.</p>
+        <h3>VarInts</h3>
+        <p class="lab-copy">Lengths, packet IDs, and chunk coordinates are sent as VarInts. Each byte carries 7 bits of the number, and the top bit flags whether another byte follows.</p>
         <div class="varint-inputs">
           <label class="field">
             <span>value</span>
             <input id="varintInput" type="number" min="0" max="2147483647" step="1" value="25565" inputmode="numeric">
           </label>
           <label class="range-field">
-            <span>drag me</span>
+            <span>slider</span>
             <input id="varintRange" type="range" min="0" max="2097151" step="1" value="25565" aria-label="VarInt value slider">
           </label>
         </div>
@@ -653,7 +777,7 @@
 
       <div class="compress-lab lab-card reveal" id="compressLab">
         <div class="lab-top">
-          <h3 class="lab-title">Chunk packets get compressed</h3>
+          <h3 class="lab-title">zlib on chunk packets</h3>
           <div class="segmented segmented--small" id="compressModes" role="group" aria-label="Chunk data type">
             <button type="button" data-chunk="flat" class="is-active" aria-pressed="true">Flat chunk</button>
             <button type="button" data-chunk="hills">Hills chunk</button>
@@ -665,7 +789,7 @@
             <canvas id="compressCanvas" width="520" height="220" role="img" aria-label="A map of one section's block data next to a bar showing its size before and after zlib compression."></canvas>
           </div>
           <div class="compress-side">
-            <p class="lab-copy">After login, any packet at or above 256 bytes is compressed with zlib. Chunk data is the largest packet the server sends, and most of it is 4,096 block indices from sections like this one. Switch the chunk type and watch zlib shrink it.</p>
+            <p class="lab-copy">After login, anything at or above 256 bytes goes through zlib. Most of a chunk packet is 4,096 block indices from sections like this, which compress pretty well when blocks repeat.</p>
             <div class="compress-metrics">
               <div><span>raw section data</span><strong id="compressRaw">4,096 B</strong></div>
               <div><span>after zlib</span><strong id="compressZlib">-</strong></div>
@@ -679,13 +803,13 @@
 
     <section class="chapter" id="memory">
       <div class="section-head reveal">
-        <h2>Step ten: keep the runtime small</h2>
-        <p class="section-lead">Once the world data is small, the runtime itself becomes the biggest cost. A JVM reserves heap and loads classes before a chunk exists. Iron Ingot is plain C with bundled zlib, small thread stacks and a build that loads no shared libraries on Linux.</p>
+        <h2>10. Keep the runtime small</h2>
+        <p class="section-lead">Shrink the world data enough and the runtime becomes the main cost. A JVM reserves heap and loads classes before a single chunk exists. Iron Ingot is plain C with vendored zlib, small thread stacks, and a static Linux build that loads zero shared libraries.</p>
       </div>
 
       <div class="lab-card ram-lab memory-card reveal">
         <h3>Memory use by build</h3>
-        <p class="lab-copy">The static musl build avoids loading shared libraries, so it stays small. Switch the build and load below to compare numbers from the project's notes.</p>
+        <p class="lab-copy">Static musl skips shared libraries completely. Here's how RSS compares idle vs streaming chunks:</p>
         <div class="ram-tabs" id="ramScenarios" role="group" aria-label="Build and load scenario">
           <button type="button" data-ram="musl-idle">musl, idle</button>
           <button type="button" data-ram="musl-drain" class="is-active" aria-pressed="true">musl, streaming chunks</button>
@@ -709,62 +833,137 @@
 
       <div class="two-col reveal memory-notes">
         <div class="prose">
-          <p><strong>Static musl vs glibc.</strong> The musl build links libc and zlib into one executable, so it loads no shared libraries and stays around 1.1 MiB RSS at idle and 4.2 MiB while streaming chunks. The glibc build links libc and libcurl dynamically. Its PSS looks smaller because shared pages are split between processes, while one process's RSS is around 13 MiB. That is why the static musl build is recommended.</p>
+          <p>With static musl, libc and zlib compile straight into one binary, so it sits around 1.1 MiB RSS idle and 4.2 MiB while streaming chunks. The dynamic glibc build links libc and libcurl; its PSS looks lower because shared pages get split across processes, but a single process's RSS is around 13 MiB. That's why I recommend the static musl build.</p>
         </div>
         <div class="prose">
-          <p><strong>Small stacks, low idle cost.</strong> Threads use 128 KiB stacks by default and in the pool, and 256 KiB for the chunk streamer and chunk workers. When no packet or tick is due, the main thread sleeps in <code>poll()</code> instead of spinning. That keeps idle CPU near 0.07% instead of about 3.9% with a 1 ms sleep loop.</p>
+          <p>Threads default to 128 KiB stacks (256 KiB for the chunk streamer and workers). When no packet or tick is due, the main thread sleeps in <code>poll()</code> instead of spinning, keeping idle CPU near 0.07% instead of ~3.9% with a 1 ms sleep loop.</p>
         </div>
+      </div>
+
+      <div class="devlog-pair reveal">
+        <aside class="devlog-card">
+          <figure class="devlog-media">
+            <div class="devlog-frame">
+              <video controls preload="none" playsinline poster="assets/devlogs/1874-poster.jpg" width="960" height="540">
+                <source src="assets/devlogs/video/1874.mp4" type="video/mp4">
+                Your browser can't play this clip.
+              </video>
+            </div>
+            <figcaption>Flint and steel, creative mode, and early Nether testing.</figcaption>
+          </figure>
+          <div class="devlog-copy">
+            <p class="devlog-meta"><span class="devlog-tag">Devlog 02</span><time datetime="2026-06-04">June 4, 2026</time><span>2h 35m logged</span></p>
+            <h3>Still 7 MB somehow</h3>
+            <blockquote class="devlog-quote">“This server still running on 7mb of ram btw B) AND IM DOING MY BEST TO KEEP IT THAT WAY!!!! :3”</blockquote>
+            <p>Added flint and steel, the Nether, creative mode, and noclip. You couldn't build a portal in survival yet since obsidian and flint weren't obtainable, but the whole thing was still sitting around 7 MB.</p>
+            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/1874" target="_blank" rel="noopener">read devlog 2 on Stardance <span aria-hidden="true">↗</span></a>
+          </div>
+        </aside>
+
+        <aside class="devlog-card">
+          <figure class="devlog-media">
+            <div class="devlog-frame">
+              <video controls preload="none" playsinline poster="assets/devlogs/2448-poster.jpg" width="960" height="540">
+                <source src="assets/devlogs/video/2448.mp4" type="video/mp4">
+                Your browser can't play this clip.
+              </video>
+            </div>
+            <figcaption>Per-chunk Nether lighting to keep memory low.</figcaption>
+          </figure>
+          <div class="devlog-copy">
+            <p class="devlog-meta"><span class="devlog-tag">Devlog 05</span><time datetime="2026-06-05">June 5, 2026</time><span>3h 37m logged</span></p>
+            <h3>The musl segfault</h3>
+            <blockquote class="devlog-quote">“most of the time i spent was fixing a segmentation fault caused by musl. It took me so long… Turns out, it was just a memory allocation bug.”</blockquote>
+            <p>The static musl build kept crashing whenever a player joined, while glibc let it slide. Turned out to be a bad memory allocation bug. After fixing it, I added per-chunk lighting in the Nether—it leaves visible seams along chunk borders, which was a deliberate tradeoff to stay near 7 MB.</p>
+            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/2448" target="_blank" rel="noopener">read devlog 5 on Stardance <span aria-hidden="true">↗</span></a>
+          </div>
+        </aside>
       </div>
     </section>
 
     <section class="chapter" id="limits">
       <div class="section-head reveal">
-        <h2>What this approach does not do yet</h2>
-        <p class="section-lead">Every shortcut above has a cost. Rebuilding terrain depends on generation staying deterministic, a small cache depends on fast generation, and collapsing sections works best when most of the world is air or stone. Here is what Iron Ingot covers today and where memory can still grow.</p>
+        <h2>Tradeoffs and missing pieces</h2>
+        <p class="section-lead">All of these shortcuts come with limits. Here's what works today, what I left out, and what can still push memory usage up.</p>
       </div>
 
       <div class="limits-grid reveal">
         <article class="limit-card limit-card--keep">
           <span class="limit-icon" aria-hidden="true">+</span>
           <h3>What works</h3>
-          <p>Survival on a vanilla 1.21.8 client, with a small memory footprint.</p>
+          <p>Playable survival on a vanilla 1.21.8 client.</p>
           <ul>
-            <li>Overworld, Nether and End, with portals</li>
-            <li>Villages, mineshafts, dungeons and strongholds</li>
-            <li>Chests, crafting, furnaces, farming and fluids</li>
-            <li>Mobs, combat, armor, XP and item drops</li>
-            <li>493 block types and creative inventory</li>
+            <li>Overworld, Nether, and End with portals</li>
+            <li>Villages, mineshafts, dungeons, strongholds, and Nether fortresses</li>
+            <li>Chests, crafting, furnaces, farming, trading, and fluids</li>
+            <li>Mobs, combat, bows, shields, armor, XP, and item drops</li>
+            <li>493 block types, vanilla NBT structures, and creative inventory</li>
           </ul>
         </article>
         <article class="limit-card limit-card--drop">
           <span class="limit-icon" aria-hidden="true">×</span>
-          <h3>What is missing</h3>
-          <p>Systems that would add more state or simulation work.</p>
+          <h3>What's missing</h3>
+          <p>Stuff that would add heavy state or simulation.</p>
           <ul>
-            <li>No redstone, enchanting, anvils or brewing</li>
-            <li>Simplified mob AI and incomplete breeding or taming</li>
-            <li>No Fabric or other mod loaders</li>
-            <li>No online-mode Mojang login yet</li>
+            <li>No redstone, enchanting, anvils, or brewing</li>
+            <li>Simplified mob AI and incomplete breeding/taming</li>
+            <li>No Fabric or mod loaders</li>
+            <li>No online-mode Mojang login or anti-cheat yet</li>
           </ul>
         </article>
         <article class="limit-card limit-card--cost">
           <span class="limit-icon" aria-hidden="true">↗</span>
           <h3>What grows memory</h3>
-          <p>Small by default, not fixed forever.</p>
+          <p>Low by default, not capped at 7 MB forever.</p>
           <ul>
-            <li><code>infinite_block_changes</code> lets edits grow without a cap</li>
-            <li>More players, mobs, cache slots or view distance all add memory</li>
-            <li>A glibc build is around 13 MB RSS with shared libraries counted</li>
+            <li><code>infinite_block_changes</code> lets saved edits grow without a cap</li>
+            <li>More players, mobs, cache slots, or higher view distance all add RAM</li>
+            <li>The glibc build sits around 13 MB RSS with shared libs counted</li>
           </ul>
         </article>
       </div>
+
+      <aside class="devlog-card devlog-card--split reveal">
+        <figure class="devlog-media">
+          <div class="devlog-frame">
+            <video controls preload="none" playsinline poster="assets/devlogs/4847-poster.jpg" width="960" height="540">
+              <source src="assets/devlogs/video/4847.mp4" type="video/mp4">
+              Your browser can't play this clip.
+            </video>
+          </div>
+          <figcaption>Bows, stuck arrows, ender pearls, endermen, and dungeons.</figcaption>
+        </figure>
+        <div class="devlog-copy">
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 08</span><time datetime="2026-06-09">June 9, 2026</time><span>4h 14m logged</span></p>
+          <h3>Bows, pearls and the End</h3>
+          <blockquote class="devlog-quote">“Bows, with arrows that get shot with proper physics, and also get stuck to the ground if you miss! Ender pearls! They are… ender pearls! They teleport you.”</blockquote>
+          <p>Added bows with arrows that stick into blocks, ender pearls, the End with endermen, and dungeons with zombies and loot chests.</p>
+          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/4847" target="_blank" rel="noopener">read devlog 8 on Stardance <span aria-hidden="true">↗</span></a>
+        </div>
+      </aside>
+
+      <aside class="devlog-card devlog-card--split reveal">
+        <figure class="devlog-media">
+          <div class="devlog-frame devlog-frame--image">
+            <img src="assets/devlogs/21919-1.webp" alt="GitHub issue list of bug reports filed by Akupernog for versions v1.6.1 through v1.6.5, showing 6 open and 14 closed." width="833" height="816" loading="lazy">
+          </div>
+          <figcaption>The issue tracker after Ship #1: 14 closed, 6 still open.</figcaption>
+        </figure>
+        <div class="devlog-copy">
+          <p class="devlog-meta"><span class="devlog-tag">Ship #1</span><time datetime="2026-07-10">July 10, 2026</time><span>3h 37m logged</span></p>
+          <h3>Ship #1 and all the bug reports</h3>
+          <blockquote class="devlog-quote">“Since i made the first ship, i have gotten A LOT of bug reports, from the same guy. I want to thank this guy for actually using this and reporting all of these bugs! I still have not fixed all of them.”</blockquote>
+          <p>One tester, Akupernog, filed report after report across v1.6.1 to v1.6.5 (14 closed and 6 open in this screenshot). Iron Ingot shipped with 12 devlogs, 57h 18m logged, a 19.31× multiplier, and 1,033 Stardust on Stardance. It's not my main focus anymore, but I still fix bugs and add things when I can.</p>
+          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/21919" target="_blank" rel="noopener">read the Ship #1 post <span aria-hidden="true">↗</span></a>
+        </div>
+      </aside>
     </section>
 
     <section class="chapter" id="ai">
       <div class="section-head section-head--doodle reveal">
         <div class="section-head-copy">
           <h2>How AI helped build it</h2>
-          <p class="section-lead">The design and the structure are mine. Most of the C was written with an AI assistant helping, because C is not where I'm strongest.</p>
+          <p class="section-lead">I designed how the server works, and used an AI assistant to help write a lot of the C since C isn't my main language.</p>
         </div>
         <figure class="doodle doodle--ai">
           <img src="assets/doodles/ai-help.png" alt="A doodle character drawing on a tablet while a small robot leans over to help." width="472" height="303">
@@ -773,9 +972,8 @@
 
       <div class="two-col reveal">
         <div class="prose">
-          <p>I'm an experienced programmer. I know how to structure systems and how data should move around. What I'm less good at is the low-level part: the exact lifetime of a buffer, the right way to pack a packet field, how zlib and libc behave in the corners, or why one struct layout costs more than another. Those are the gaps AI filled in.</p>
-          <p>Mostly it worked like a fast co-writer. I decided what the server should do and how the pieces fit together, and it helped turn that into C, write the repetitive parts, catch edge cases, and explain APIs I hadn't used before. The architecture is mine. AI helped with the C.</p>
-          <p>The repo's README estimates that about 46% of tracked lines had AI assistance. The chart here uses the same numbers, grouped into a few areas so it is easier to read.</p>
+          <p>I'm comfortable designing systems and figuring out how data should move around, just less practiced with low-level C details—buffer lifetimes, bit-packing packets, and libc/zlib quirks. That's mostly where I leaned on AI.</p>
+          <p>I decided what to build and how the pieces should fit together, then used it to turn that into C, grind through repetitive packet code, and track down bugs. By my estimate in the README, about 46% of the tracked lines had some AI help. Here's how that breaks down across the repo:</p>
         </div>
 
         <div class="lab-card ai-chart" id="aiChart">
@@ -797,10 +995,10 @@
                 <span><i class="ai-swatch ai-swatch--human"></i>without AI <strong>34,799</strong></span>
               </div>
             </div>
-            <p class="ai-total-copy">About <strong>29,637</strong> of <strong>64,436</strong> tracked text lines were estimated AI-assisted.</p>
+            <p class="ai-total-copy">About <strong>29,637</strong> of <strong>64,436</strong> tracked lines.</p>
           </div>
 
-          <h4 class="ai-subhead">Where the AI-assisted lines are</h4>
+          <h4 class="ai-subhead">Where those lines live</h4>
           <div class="ai-stack" role="img" aria-label="Share of AI-assisted project lines: procedures.c 25 percent, packets.c 15 percent, worldgen.c 11 percent, other src 22 percent, scripts and docs 14 percent, headers 7 percent, smaller files 7 percent.">
             <span class="ai-seg ai-seg--1" style="--n: 4453"></span>
             <span class="ai-seg ai-seg--2" style="--n: 2638"></span>
@@ -819,9 +1017,28 @@
             <li><i class="ai-dot ai-seg--6"></i><span>headers &amp; generated files</span><em>7%</em><strong>1,215</strong></li>
             <li><i class="ai-dot ai-seg--7"></i><span>smaller files</span><em>7%</em><strong>1,234</strong></li>
           </ul>
-          <p class="ai-chart-foot">Vendored zlib and cJSON are left out of the breakdown because they are third-party code. Files under 60 estimated AI lines are grouped into the last row.</p>
+          <p class="ai-chart-foot">Vendored zlib and cJSON are excluded since they're third-party code. Files under 60 estimated AI lines are grouped at the bottom.</p>
         </div>
       </div>
+
+      <aside class="devlog-card devlog-card--split reveal">
+        <figure class="devlog-media">
+          <div class="devlog-frame">
+            <video controls preload="none" playsinline poster="assets/devlogs/1978-poster.jpg" width="960" height="540">
+              <source src="assets/devlogs/video/1978.mp4" type="video/mp4">
+              Your browser can't play this clip.
+            </video>
+          </div>
+          <figcaption>Survival portals, chests, and fluids from June 4.</figcaption>
+        </figure>
+        <div class="devlog-copy">
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 03</span><time datetime="2026-06-04">June 4, 2026</time><span>1h 57m logged</span></p>
+          <h3>The LLM and the empty chest</h3>
+          <blockquote class="devlog-quote">“i just left an LLM to debug stuff till it figured out why my Minecraft client was getting disconnected for a ‘invalid item id’ when opening an empty chest… Anyway turns out it was getting some garbage data and interpreting it as item data in a chest.”</blockquote>
+          <p>One of the first times an LLM actually saved me hours on a weird protocol bug. Opening an empty chest kicked the client with an "invalid item id"—turned out mismatched data types were sending garbage bytes that the client tried to parse as an item.</p>
+          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/1978" target="_blank" rel="noopener">read devlog 3 on Stardance <span aria-hidden="true">↗</span></a>
+        </div>
+      </aside>
     </section>
 
     <section class="outro" id="recap">
@@ -832,7 +1049,7 @@
             <img src="assets/doodles/thumbs-up.png" alt="A smiling blocky character giving a thumbs up." width="240" height="237">
           </figure>
         </div>
-        <h2>None of these steps works alone</h2>
+        <h2>How the pieces depend on each other</h2>
         <div class="dep-graph" id="depGraph">
           <svg class="dep-lines" id="depLines" aria-hidden="true"></svg>
           <ol class="dep-grid" id="depGrid">
@@ -840,30 +1057,30 @@
               <a class="recap-link" href="#regenerate">
                 <span class="recap-num">1</span>
                 <h3>Rebuild terrain instead of storing it</h3>
-                <p>A seed and a generator recreate unedited land, so terrain never has to live on disk or in memory.</p>
+                <p>Regenerate unedited land from the seed so terrain never sits on disk or in RAM.</p>
                 <span class="dep-needs">Needs 6</span>
               </a>
             </li>
             <li class="dep-node dep-node--2" data-step="2">
               <a class="recap-link" href="#worldgen">
                 <span class="recap-num">2</span>
-                <h3>Build each chunk in passes</h3>
-                <p>Height, surface, caves, ores and features are all pure functions of the seed and coordinates.</p>
+                <h3>Build chunks in passes</h3>
+                <p>Height, surface, caves, ores, and features all come straight from the seed and coordinates.</p>
               </a>
             </li>
             <li class="dep-node dep-node--3" data-step="3">
               <a class="recap-link" href="#edits">
                 <span class="recap-num">3</span>
                 <h3>Save only what changes</h3>
-                <p>world.json holds block edits, players, mobs and changed block states. Generated blocks are left out.</p>
+                <p>world.json holds block edits, players, mobs, and modified block states. Generated blocks are left out.</p>
                 <span class="dep-needs">Needs 1</span>
               </a>
             </li>
             <li class="dep-node dep-node--4" data-step="4">
               <a class="recap-link" href="#factory">
                 <span class="recap-num">4</span>
-                <h3>Keep a cache, not a world</h3>
-                <p>Chunks are built on demand, sent to the client, and overwritten in a 24-slot cache.</p>
+                <h3>Use a 24-slot scratch cache</h3>
+                <p>Build chunks on demand, send them to the client, and overwrite the slot.</p>
                 <span class="dep-needs">Needs 1, 5 and 7</span>
               </a>
             </li>
@@ -871,7 +1088,7 @@
               <a class="recap-link" href="#sections">
                 <span class="recap-num">5</span>
                 <h3>Collapse uniform sections</h3>
-                <p>All-air or all-stone sections take one value instead of an 8 KiB array.</p>
+                <p>All-air and all-stone sections take one value instead of an 8 KiB array.</p>
               </a>
             </li>
             <li class="dep-node dep-node--6" data-step="6">
@@ -885,8 +1102,8 @@
             <li class="dep-node dep-node--7" data-step="7">
               <a class="recap-link" href="#threads">
                 <span class="recap-num">7</span>
-                <h3>Split the work across small threads</h3>
-                <p>The streamer, chunk workers, thread pool and per-client senders each get one job.</p>
+                <h3>Split work across small threads</h3>
+                <p>Separate threads handle chunk streaming, background generation, pooling, and sending.</p>
                 <span class="dep-needs">Needs 10</span>
               </a>
             </li>
@@ -894,15 +1111,15 @@
               <a class="recap-link" href="#packets">
                 <span class="recap-num">8</span>
                 <h3>Queue packets for async senders</h3>
-                <p>The main thread changes state and queues replies. Sender threads drain the queues in order.</p>
+                <p>The main thread updates state and queues replies; sender threads flush them in order.</p>
                 <span class="dep-needs">Needs 7</span>
               </a>
             </li>
             <li class="dep-node dep-node--9" data-step="9">
               <a class="recap-link" href="#wire">
                 <span class="recap-num">9</span>
-                <h3>Shrink the bytes on the wire</h3>
-                <p>VarInts keep small numbers short, and zlib compresses chunk packets above 256 bytes.</p>
+                <h3>Shrink bytes on the wire</h3>
+                <p>VarInts keep small numbers short, and zlib compresses packets above 256 bytes.</p>
                 <span class="dep-needs">Needs 5 and 8</span>
               </a>
             </li>
@@ -910,16 +1127,57 @@
               <a class="recap-link" href="#memory">
                 <span class="recap-num">10</span>
                 <h3>Keep the runtime small</h3>
-                <p>Plain C, bundled zlib, small thread stacks and a static musl build keep the baseline near 1 MB.</p>
+                <p>Plain C, vendored zlib, small thread stacks, and a static musl build keep idle RAM near 1 MB.</p>
               </a>
             </li>
           </ol>
         </div>
-        <p class="dep-legend"><span aria-hidden="true">→</span> arrows point from a step to the step that needs it. Click a card to jump to its section.</p>
-        <p class="outro-sub">Rebuilding from a seed only saves memory if generation is fast and chunks are small. A 24-slot cache only works if a chunk takes a few milliseconds to build. Stacked together, those choices are what bring a 1.21.8 server from gigabytes to about <strong>7 MB</strong>.</p>
+        <p class="dep-legend"><span aria-hidden="true">→</span> arrows point to the step that depends on it. Click any card to jump back up.</p>
+        <p class="outro-sub">Throwing terrain away only works if generating it takes a few milliseconds, and a 24-slot cache only holds up if sections stay small. Each shortcut leans on the others—put together, they bring a 1.21.8 server down to about <strong>7 MB</strong>.</p>
+        <div class="devlog-pair reveal">
+          <aside class="devlog-card">
+            <figure class="devlog-media">
+              <div class="devlog-frame">
+                <video controls preload="none" playsinline poster="assets/devlogs/10671-poster.jpg" width="960" height="540">
+                  <source src="assets/devlogs/video/10671.mp4" type="video/mp4">
+                  Your browser can't play this clip.
+                </video>
+              </div>
+              <figcaption>The final showcase video.</figcaption>
+            </figure>
+            <div class="devlog-copy">
+              <p class="devlog-meta"><span class="devlog-tag">Devlog 12</span><time datetime="2026-06-20">June 20, 2026</time><span>12h 19m logged</span></p>
+              <h3>The last devlog</h3>
+              <blockquote class="devlog-quote">“and so… with this last devlog… it ends. I will be honest, I am burnt out! So, i worked on getting a last stable build that makes survival viable on this server.”</blockquote>
+              <p>The last 12h 19m went into testing and bug fixes for v1.6.1. You might still get kicked randomly, though you can usually log right back in, and security/anti-cheat are still missing. Wrapped up the devlogs with this showcase video.</p>
+              <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/10671" target="_blank" rel="noopener">read devlog 12 on Stardance <span aria-hidden="true">↗</span></a>
+            </div>
+          </aside>
+
+          <aside class="devlog-card">
+            <figure class="devlog-media">
+              <div class="devlog-frame">
+                <video controls preload="none" playsinline poster="assets/devlogs/3141-poster.jpg" width="960" height="540">
+                  <source src="assets/devlogs/video/3141.mp4" type="video/mp4">
+                  Your browser can't play this clip.
+                </video>
+              </div>
+              <figcaption>One hour and twenty-five minutes of boats.</figcaption>
+            </figure>
+            <div class="devlog-copy">
+              <p class="devlog-meta"><span class="devlog-tag">Devlog 06</span><time datetime="2026-06-06">June 6, 2026</time><span>1h 25m logged</span></p>
+              <h3>THE BOATS</h3>
+              <blockquote class="devlog-quote">“THE BOATS. THE BOATS ARE GONNA GET ME. HEEEELP HEEEEEELP”</blockquote>
+              <p>That is the whole devlog. 1h 25m of work and one sentence. The boats won.</p>
+              <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/3141" target="_blank" rel="noopener">read devlog 6 on Stardance <span aria-hidden="true">↗</span></a>
+            </div>
+          </aside>
+        </div>
+
         <div class="outro-actions">
-          <a class="btn btn--primary" href="https://github.com/TheShovel/irongingot" target="_blank" rel="noopener">Read the source on GitHub <span aria-hidden="true">↗</span></a>
+          <a class="btn btn--primary" href="https://github.com/TheShovel/irongingot" target="_blank" rel="noopener">Source on GitHub <span aria-hidden="true">↗</span></a>
           <a class="btn" href="https://theshovel.rocks/irongingot/" target="_blank" rel="noopener">Iron Ingot homepage <span aria-hidden="true">↗</span></a>
+          <a class="btn" href="https://stardance.hackclub.com/projects/6494" target="_blank" rel="noopener">All devlogs on Stardance <span aria-hidden="true">↗</span></a>
         </div>
       </div>
     </section>
@@ -927,12 +1185,12 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p class="footer-legal">The Minecraft logo and brand are not ours. This site is not affiliated with Mojang or Microsoft.</p>
+      <p class="footer-legal">Minecraft is a trademark of Mojang / Microsoft. This project isn't affiliated with them.</p>
     </div>
   </footer>
 
   <noscript>
-    <div class="noscript-note">The examples and the 3D world need JavaScript. Enable it and reload the page.</div>
+    <div class="noscript-note">The interactive examples and 3D world need JavaScript enabled.</div>
   </noscript>
   <script src="js/core.js"></script>
   <script src="js/page.js"></script>

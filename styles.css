@@ -4574,6 +4574,228 @@ html.js .reveal.is-visible {
   }
 }
 
+/* Devlog notes and media */
+.devlog-card {
+  margin-top: 20px;
+  padding: clamp(14px, 2.2vw, 22px);
+  border: var(--mc-border);
+  border-image: var(--mc-border-image);
+  background: var(--mc-panel);
+  box-shadow: var(--mc-inset), 0 8px 0 rgba(0, 0, 0, 0.35);
+  text-align: left;
+}
+
+.devlog-card--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(16px, 2.4vw, 26px);
+  align-items: center;
+}
+
+.devlog-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.devlog-pair .devlog-card {
+  margin-top: 0;
+}
+
+.devlog-media {
+  min-width: 0;
+  margin: 0;
+}
+
+.devlog-pair .devlog-media {
+  margin-bottom: 13px;
+}
+
+.devlog-frame {
+  overflow: hidden;
+  border: 2px solid #000;
+  background: #000;
+  box-shadow: 0 0 0 2px #444, inset 0 0 20px rgba(0, 0, 0, 0.7);
+}
+
+.devlog-frame video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.devlog-frame--image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 10;
+  background: #0b0b0b;
+}
+
+.devlog-frame--image img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.devlog-collage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  overflow: hidden;
+  border: 2px solid #000;
+  background: #000;
+  box-shadow: 0 0 0 2px #444;
+}
+
+.devlog-collage figure {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  aspect-ratio: 16 / 11;
+  background: #111;
+}
+
+.devlog-collage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.devlog-collage figcaption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 16px 8px 5px;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.9));
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.devlog-media > figcaption {
+  margin-top: 8px;
+  color: #aaa;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.devlog-copy {
+  min-width: 0;
+}
+
+.devlog-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 9px;
+  margin: 0 0 10px;
+  color: #999;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.devlog-tag {
+  padding: 4px 7px;
+  border: 2px solid #2d5a1a;
+  background: #4a7a2e;
+  color: #fff;
+  font-family: var(--mc-font);
+  font-size: 6px;
+  line-height: 1.5;
+  text-transform: uppercase;
+  text-shadow: var(--mc-shadow);
+}
+
+.devlog-card h3 {
+  margin: 0 0 10px;
+  color: #fff;
+  font-family: var(--mc-font);
+  font-size: clamp(10px, 1.2vw, 13px);
+  font-weight: 400;
+  line-height: 1.65;
+  text-shadow: var(--mc-shadow);
+  text-wrap: balance;
+}
+
+.devlog-quote {
+  margin: 0 0 11px;
+  padding: 1px 0 1px 12px;
+  border-left: 3px solid var(--mc-grass);
+  color: #e6e6e6;
+  font-size: 14px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1.65;
+}
+
+.devlog-copy p:not(.devlog-meta):not(.devlog-quote) {
+  margin: 0 0 12px;
+  color: #c4c4c4;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.devlog-copy p strong {
+  color: #fff;
+}
+
+.devlog-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px dashed #4a7a2e;
+  color: var(--mc-link);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.devlog-link:hover {
+  border-color: var(--mc-gold);
+  color: var(--mc-gold);
+}
+
+.devlog-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+@media (max-width: 960px) {
+  .devlog-card--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .devlog-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .devlog-card {
+    margin-top: 16px;
+  }
+  .devlog-pair .devlog-card {
+    margin-top: 0;
+  }
+  .devlog-quote {
+    font-size: 13px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
