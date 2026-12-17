@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How much can we compress a Minecraft server?</title>
+  <meta name="description" content="How Iron Ingot got a Minecraft 1.21.8 server down to about 7 MB of RAM, starting from how vanilla Minecraft stores a world: keep only edits, use a tiny chunk cache, collapse uniform sections, sample noise on a coarse grid, and drop the runtime overhead.">
+  <meta name="theme-color" content="#1a1a1a">
+  <meta property="og:title" content="How much can we compress a Minecraft server?">
+  <meta property="og:description" content="The reasoning that took a Minecraft server from gigabytes of heap to about 7 MB of RAM, with interactive examples and a 3D world.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="assets/server-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="scroll-progress" aria-hidden="true"><span id="scrollProgressFill"></span></div>
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-inner">
+        <div class="hero-copy">
+          <h1>
+            <span class="title-line">How much can we compress a</span>
+            <span class="title-lockup">
+              <img class="title-logo" src="assets/minecraft-logo.png" alt="Minecraft" width="2000" height="343">
+              <span class="hl">server?</span>
+            </span>
+          </h1>
+          <p class="hero-lead">A normal Minecraft server is given 2 to 4 GB of heap. Iron Ingot runs a 1.21.8 world in about <strong>7 MB</strong>. This is how we got there: what vanilla keeps in memory, which parts can be rebuilt instead of stored, and what it took to make rebuilding cheap enough to rely on.</p>
+          <div class="hero-badges">
+            <span class="mc-badge mc-badge--green">Runs on as low as ~7 MB of RAM</span>
+            <span class="mc-badge mc-badge--blue">Minecraft 1.21.8</span>
+          </div>
+          <figure class="game-shot">
+            <img src="assets/irongingot-gameplay.png" alt="Two players standing on wooden planks in a grassy Minecraft landscape on an Iron Ingot server." width="1320" height="932">
+            <figcaption>
+              <span>Real gameplay on a vanilla 1.21.8 client.</span>
+              <span>Screenshot from the Iron Ingot repo.</span>
+            </figcaption>
+          </figure>
+        </div>
+
+        <aside class="ram-card" aria-label="Memory use compared with Minecraft">
+          <div class="ram-card-head">
+            <strong>4 GB vs 10 MB</strong>
+            <div class="segmented segmented--small" id="ramCompare" role="group" aria-label="Show memory use for Minecraft or Iron Ingot">
+              <button type="button" data-mode="vanilla" class="is-active" aria-pressed="true">Minecraft</button>
+              <button type="button" data-mode="iron">Iron Ingot</button>
+            </div>
+          </div>
+          <p class="ram-card-copy" id="ramCopy">Each tile is <strong>10 MB</strong>, so the whole grid is <strong>4 GB</strong>. A Minecraft server is often given 2 to 4 GB of heap, and it can fill most of that once chunks and players load. Switch to Iron Ingot to see its side.</p>
+          <div class="ram-grid is-all" id="ramGrid" role="img" aria-label="A grid of 400 tiles representing 4 GB. All 400 tiles are lit for Minecraft's 4 GB heap."></div>
+          <div class="ram-readouts ram-readouts--two">
+            <div>
+              <span id="ramStatLeftLabel">typical heap</span>
+              <strong id="ramStatLeft">2 to 4 <small>GB</small></strong>
+              <em id="ramStatLeftNote">raised as players and chunks load</em>
+            </div>
+            <div>
+              <span id="ramStatRightLabel">chunks in view</span>
+              <strong id="ramStatRight">441</strong>
+              <em id="ramStatRightNote">view distance 10, one player</em>
+            </div>
+          </div>
+          <p class="ram-footnote" id="ramFootnote">Usual heap range for a vanilla Java server. The 441 chunks are a 21×21 square around one player before any other memory is counted.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="chapter" id="vanilla">
+      <div class="section-head section-head--doodle reveal">
+        <div class="section-head-copy">
+          <h2>First, look at what Minecraft keeps in memory</h2>
+          <p class="section-lead">A vanilla Java server keeps every chunk near a player in memory and stores the world on disk as region files. A chunk is a 16×16 block column. The terrain part is 20 sections tall, and each section is 16×16×16 blocks. Vanilla packs block states into paletted arrays, then adds lighting, heightmaps, entities and block entities on top.</p>
+        </div>
+        <figure class="doodle doodle--question">
+          <img src="assets/doodles/confused.png" alt="A confused blocky character next to a question mark." width="321" height="337">
+        </figure>
+      </div>
+
+      <div class="vanilla-facts reveal">
+        <div><span>View distance 10</span><strong>441</strong><small>chunks in a 21×21 square around one player</small></div>
+        <div><span>Blocks per chunk</span><strong>81,920</strong><small>20 sections × 4,096 positions</small></div>
+        <div><span>Raw 16-bit IDs</span><strong>160 KiB</strong><small>per chunk if every position took a plain uint16_t</small></div>
+        <div><span>The same for that view</span><strong>~69 MiB</strong><small>441 chunks of raw IDs, before lighting, entities or Java</small></div>
+      </div>
+
+      <div class="vanilla-grid reveal">
+        <div class="prose">
+          <p>Those last two numbers are why a server is usually given 2 to 4 GB of heap. Palettes shrink the block arrays, but lighting, entities, block entities, generation buffers, the JVM and extra players all add to it. The exact figure depends on the server, and none of it is small.</p>
+          <p>We used that as the starting point and asked which parts of the cost are actually needed. The answers came in order, because each one only works if the next one holds up.</p>
+        </div>
+        <div class="path-grid">
+          <a class="path-card" href="#regenerate"><span>1</span><h3>Does terrain need to be stored?</h3><p>No. A seed and a generator can rebuild it. Keep only what players change.</p></a>
+          <a class="path-card" href="#worldgen"><span>2</span><h3>How is a chunk rebuilt?</h3><p>Shape the heights, carve caves, place ores, then add features like trees.</p></a>
+          <a class="path-card" href="#edits"><span>3</span><h3>What actually gets saved?</h3><p>Only block edits, players, mobs and changed block states.</p></a>
+          <a class="path-card" href="#factory"><span>4</span><h3>Does every chunk stay in memory?</h3><p>No. Build one, send it, then reuse its slot for the next one.</p></a>
+          <a class="path-card" href="#sections"><span>5</span><h3>Does every section need an array?</h3><p>No. All-air and all-stone sections can be one value.</p></a>
+          <a class="path-card" href="#samples"><span>6</span><h3>Does every block need a noise call?</h3><p>No. Sample a 4×4×4 grid and interpolate between the points.</p></a>
+          <a class="path-card" href="#threads"><span>7</span><h3>Who does the work at once?</h3><p>A few small threads: streamer, workers, pool and per-client senders.</p></a>
+          <a class="path-card" href="#packets"><span>8</span><h3>How does a packet travel?</h3><p>Socket loop, handler, send queue, then a sender thread.</p></a>
+          <a class="path-card" href="#wire"><span>9</span><h3>Can the bytes get smaller?</h3><p>Yes. VarInts shrink small numbers and zlib compresses large packets.</p></a>
+          <a class="path-card" href="#memory"><span>10</span><h3>Does the runtime need a JVM?</h3><p>No. Plain C, a static musl build and small thread stacks do the job.</p></a>
+        </div>
+      </div>
+
+      <div class="vanilla-labs reveal">
+        <div class="lab-card vanilla-view-lab" id="vanillaViewLab">
+          <div class="lab-top">
+            <h3 class="lab-title">How many chunks are loaded?</h3>
+          </div>
+          <div class="vanilla-view-grid">
+            <div class="vanilla-canvas-wrap">
+              <canvas id="vanillaViewCanvas" width="520" height="520" role="img" aria-label="A grid of chunks around a player. Bright cells are loaded chunks."></canvas>
+            </div>
+            <div class="vanilla-view-side">
+              <p class="lab-copy">A player loads a square of chunks centered on the chunk they stand in. At view distance 10 that is a 21×21 square. Drag the slider to see how fast the view grows.</p>
+              <label class="range-field">
+                <span>View distance <strong id="vdValue">10</strong></span>
+                <input id="vanillaViewRange" type="range" min="2" max="16" step="1" value="10" aria-label="View distance in chunks">
+              </label>
+              <div class="vd-readouts">
+                <div>
+                  <span>chunks loaded</span>
+                  <strong id="vdChunks">441</strong>
+                </div>
+                <div>
+                  <span>raw block IDs</span>
+                  <strong id="vdMemory">69.0 <small>MiB</small></strong>
+                </div>
+              </div>
+              <p class="lab-copy" id="vdNote">The 160 KiB per chunk figure assumes a plain 16-bit ID for every block. It is only the block array. Lighting, heightmaps, entities and the JVM all sit on top of it.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="lab-card anatomy-lab" id="anatomyLab">
+          <div class="lab-top">
+            <h3 class="lab-title">Where the rest of the memory goes</h3>
+          </div>
+          <div class="anatomy-tabs" id="anatomyTabs" role="group" aria-label="Parts of a chunk">
+            <button type="button" data-part="blocks" class="is-active" aria-pressed="true">Block states</button>
+            <button type="button" data-part="light">Lighting</button>
+            <button type="button" data-part="height">Heightmaps</button>
+            <button type="button" data-part="entities">Entities</button>
+            <button type="button" data-part="java">Java heap</button>
+          </div>
+          <div class="anatomy-body">
+            <div class="anatomy-canvas-wrap">
+              <canvas id="anatomyCanvas" width="460" height="300" role="img" aria-label="Animated diagram of the selected part of a loaded chunk."></canvas>
+            </div>
+            <div class="anatomy-copy">
+              <h4 id="anatomyTitle">Block states</h4>
+              <p id="anatomyText">Each chunk has 20 stored terrain sections of 16×16×16 blocks, so 81,920 positions. Raw uint16_t IDs take 8 KiB per section, or 160 KiB per chunk. Palettes shrink this: a section with a few block types only needs a short palette and fewer bits per block when it is sent.</p>
+              <div class="anatomy-metric">
+                <strong id="anatomyMetric">160 KiB</strong>
+                <span id="anatomyMetricLabel">raw 16-bit IDs per chunk</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="regenerate">
+      <div class="section-head reveal">
+        <h2>Step one: stop storing terrain</h2>
+        <p class="section-lead">The first question was whether unedited terrain needs to be saved at all. Minecraft generation is deterministic: the same seed, coordinates and generator produce the same chunk. A saved chunk is then just a cache of something we can recreate. So the first move was to throw the terrain away and keep only the seed and the player edits.</p>
+      </div>
+
+      <div class="two-col reveal">
+        <div class="prose">
+          <p>That split works because most of the world is never touched. A player might mine a few hundred blocks and build a house, while millions of blocks around them stay exactly as generated. The seed lives in <code>server.conf</code>. <code>world.json</code> keeps player edits, players, persistent mobs and special block states tied to edits. The ground itself is not saved.</p>
+          <p>The catch is CPU. Loading a chunk now means generating it instead of reading it from disk, so generation has to become very cheap. Later steps deal with that. First, test the assumption: click a chunk, forget the terrain, then rebuild it from the seed. The fingerprint should not change.</p>
+          <div class="formula-card" aria-label="World generation formula">
+            <span class="formula-part">seed</span>
+            <span class="formula-op">+</span>
+            <span class="formula-part">(x, z)</span>
+            <span class="formula-op">+</span>
+            <span class="formula-part">generator</span>
+            <span class="formula-op">=</span>
+            <span class="formula-part formula-part--out">the same chunk</span>
+          </div>
+        </div>
+
+        <div class="lab-card amnesia" id="amnesiaLab">
+          <div class="lab-top">
+            <h3 class="lab-title">Forget and rebuild</h3>
+          </div>
+          <div class="amnesia-controls">
+            <label class="field">
+              <span>seed</span>
+              <input id="amnesiaSeed" type="text" value="0xA103DE6C" spellcheck="false" autocomplete="off" maxlength="12" aria-label="World seed in hexadecimal or decimal">
+            </label>
+            <button class="btn btn--small" id="amnesiaDice" type="button" title="Pick a random seed">Random seed</button>
+          </div>
+          <div class="amnesia-map-wrap">
+            <canvas id="amnesiaCanvas" width="560" height="560" role="img" aria-label="Top-down map of a generated world, split into 7 by 7 chunks. Click a chunk to inspect it."></canvas>
+            <div class="amnesia-fog" id="amnesiaFog" aria-hidden="true">
+              <div>
+                <strong>Terrain forgotten</strong>
+                <span>Only the seed and the chunk coordinates are left.</span>
+              </div>
+            </div>
+            <span class="map-hint">click a chunk</span>
+          </div>
+          <div class="amnesia-actions">
+            <button class="btn btn--small btn--danger" id="amnesiaForget" type="button">Forget the terrain</button>
+            <button class="btn btn--small btn--primary" id="amnesiaRegenerate" type="button" disabled>Rebuild from seed</button>
+          </div>
+          <dl class="readouts readouts--two">
+            <div><dt>selected chunk</dt><dd id="amnesiaChunk">(0, -5)</dd></div>
+            <div><dt>fingerprint</dt><dd id="amnesiaHash">0x00000000</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="worldgen">
+      <div class="section-head reveal">
+        <h2>Step two: build a chunk from the seed</h2>
+        <p class="section-lead">With terrain no longer stored, every chunk has to come back out of the generator. The generator runs the same pipeline every time: shape the heights from noise, pick the surface, carve caves, place ores, then add features. The seed and the chunk coordinates are the only inputs.</p>
+      </div>
+
+      <div class="chunk-shell reveal">
+        <div class="gl-stage">
+          <canvas id="chunkCanvas" width="1280" height="800" tabindex="0" role="img" aria-label="Interactive 3D chunk that builds through terrain, caves, ores and trees. Drag to orbit and scroll to zoom."></canvas>
+          <div class="stage-fallback" id="chunkFallback" hidden>
+            <strong>WebGL 2 is not available in this browser.</strong>
+            <span>The 3D chunk builder needs WebGL 2. The other examples on this page still work.</span>
+          </div>
+        </div>
+        <aside class="chunk-panel">
+          <div class="segmented segmented--wrap" id="chunkStages" role="group" aria-label="Generation stage">
+            <button type="button" data-stage="1" class="is-active" aria-pressed="true">Terrain</button>
+            <button type="button" data-stage="2">Caves</button>
+            <button type="button" data-stage="3">Ores</button>
+            <button type="button" data-stage="4">Trees</button>
+          </div>
+          <div class="chunk-panel-actions">
+            <button class="btn btn--small btn--primary" id="chunkPlay" type="button"><span aria-hidden="true">▶</span> Play build</button>
+            <label class="check"><input type="checkbox" id="chunkCutaway"><span>Cutaway</span></label>
+          </div>
+          <h3 id="chunkStageTitle">Terrain shape</h3>
+          <p id="chunkStageText"></p>
+        </aside>
+      </div>
+
+      <div class="prose reveal chunk-note">
+        <p>After the terrain pass, the real generator places structures before vegetation: villages, mineshafts, dungeons, strongholds and nether fortresses. Each one is found from deterministic cells, then trees, grass and surface details fill in around them. Every step is a pure function of the seed, so nothing in this chunk needs to be saved.</p>
+      </div>
+    </section>
+
+    <section class="chapter" id="edits">
+      <div class="section-head section-head--doodle reveal">
+        <div class="section-head-copy">
+          <h2>Step three: save only the edits</h2>
+          <p class="section-lead">A rebuilt chunk is identical to the original until a player changes something. Breaking a block, placing a block, opening a chest or moving an item are the only things that have to survive a restart. Walk around the chunk below, break or place some blocks, then restart the server and watch the terrain come back from the seed with your edits replayed on top.</p>
+        </div>
+        <figure class="doodle doodle--save">
+          <img src="assets/doodles/save-block.png" alt="A blocky miner with a pickaxe putting a mined block into a box." width="314" height="323">
+        </figure>
+      </div>
+
+      <div class="edit-shell reveal">
+        <div class="gl-stage" id="editStage">
+          <canvas id="editCanvas" width="1280" height="800" tabindex="0" role="img" aria-label="First-person 3D chunk you can walk through. Click to capture the mouse, use WASD to move, Space to jump, left click to break a block, and right click to place planks."></canvas>
+          <div class="fps-crosshair" id="editCrosshair" aria-hidden="true"></div>
+          <div class="fps-prompt" id="editPrompt">
+            <strong>Click to play</strong>
+            <span>WASD move · Space jump · mouse look · left click breaks · right click places planks · Esc frees the mouse</span>
+          </div>
+          <div class="fps-touch" id="editTouch">
+            <button type="button" data-key="KeyW" aria-label="Move forward">▲</button>
+            <button type="button" data-key="KeyA" aria-label="Strafe left">◀</button>
+            <button type="button" data-key="KeyS" aria-label="Move back">▼</button>
+            <button type="button" data-key="KeyD" aria-label="Strafe right">▶</button>
+            <button type="button" data-key="Space" aria-label="Jump">Jump</button>
+          </div>
+          <div class="stage-fallback" id="editFallback" hidden>
+            <strong>WebGL 2 is not available in this browser.</strong>
+            <span>The first-person 3D chunk needs WebGL 2. The other examples on this page still work.</span>
+          </div>
+        </div>
+        <aside class="edit-panel">
+          <div class="lab-top">
+            <h3 class="lab-title">world.json</h3>
+            <button class="text-btn" id="editClear" type="button">clear edits</button>
+          </div>
+          <pre class="edit-json" id="editJson"></pre>
+          <div class="edit-controls">
+            <button class="btn btn--small btn--primary" id="editRestart" type="button">Restart server</button>
+          </div>
+          <p class="lab-copy">Click the world to capture the mouse. Left click breaks a block and right click places planks. On a touch screen, drag to look, tap to break and hold to place. Block 0 removes a block and block 19 places planks. Only these entries are written to <code>world.json</code>. The seed lives in <code>server.conf</code>, and the terrain around the edits is generated again on load.</p>
+        </aside>
+      </div>
+
+      <div class="prose reveal edit-note">
+        <p><code>world.json</code> also stores players, persistent mobs and interactive block states that are tied to a block change. Generated terrain, trees and ores are never written. That is why the file stays small even when the world is huge.</p>
+      </div>
+    </section>
+
+    <section class="chapter chapter--wide" id="factory">
+      <div class="section-head section-head--doodle reveal">
+        <div class="section-head-copy">
+          <h2>Step four: stop keeping every chunk in memory</h2>
+          <p class="section-lead">If terrain can be rebuilt, the server only needs a chunk long enough to serialize and send it. A player who stands still does not need a permanent copy of every chunk in view, and the client already has its own copy. So why keep a whole world array in RAM at all?</p>
+        </div>
+        <figure class="doodle doodle--get-in">
+          <img src="assets/doodles/get-in.png" alt="A blocky character shoving chunk blocks into a box with a speech bubble that says Get in!" width="437" height="481">
+        </figure>
+      </div>
+
+      <div class="reason-grid reveal">
+        <div class="reason-card">
+          <h3>Keep a scratch cache, not a world</h3>
+          <p>Chunks are generated, serialized and sent, then their slot is free to overwrite. With a 5×5 view the client has 25 chunks, but the server only needs 24 slots to hand them off one at a time. The client keeps its own copy.</p>
+        </div>
+        <div class="reason-card">
+          <h3>Generate before it is asked for</h3>
+          <p>One to six background workers fill the same cache when the request queue is empty, so the streamer often finds the next chunk already built.</p>
+        </div>
+        <div class="reason-card">
+          <h3>Spread the work across ticks</h3>
+          <p>The streamer sends up to 10 chunks per 20 ms cycle and drops to 4 when there is a backlog. That keeps one tick from waiting on the whole view.</p>
+        </div>
+      </div>
+
+      <div class="factory-shell reveal">
+        <div class="factory-main">
+          <div class="voxel-stage" id="voxelStage">
+            <canvas id="voxelCanvas" width="1280" height="800" tabindex="0" role="img" aria-label="Interactive 3D voxel terrain made of grass, stone, sand, trees and water. Drag to orbit, scroll to zoom, or use the arrow keys."></canvas>
+            <div class="stage-side">
+              <button type="button" class="icon-btn" id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+              <button type="button" class="icon-btn" id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+              <button type="button" class="icon-btn" id="resetView" aria-label="Reset camera" title="Reset camera">⌂</button>
+            </div>
+            <div class="stage-fallback" id="webglFallback" hidden>
+              <strong>WebGL 2 is not available in this browser.</strong>
+              <span>The 3D view needs WebGL 2. The other examples on this page still work.</span>
+            </div>
+          </div>
+
+          <div class="factory-controls">
+            <label class="field field--seed">
+              <span>World seed</span>
+              <input id="voxelSeed" type="text" value="0xA103DE6C" spellcheck="false" autocomplete="off" maxlength="12" aria-label="3D world seed in hexadecimal or decimal">
+            </label>
+            <button class="btn btn--small" id="voxelDice" type="button">Random</button>
+            <div class="control-divider" aria-hidden="true"></div>
+            <div class="segmented" id="viewRadius" role="group" aria-label="View distance in chunks">
+              <button type="button" data-radius="1">3×3</button>
+              <button type="button" data-radius="2" class="is-active" aria-pressed="true">5×5</button>
+              <button type="button" data-radius="3">7×7</button>
+            </div>
+            <button class="btn btn--small btn--primary" id="replayBuild" type="button"><span aria-hidden="true">▶</span> Replay build</button>
+            <button class="btn btn--small" id="toggleOrbit" type="button" aria-pressed="true">Orbit: on</button>
+            <label class="check"><input type="checkbox" id="toggleBorders" checked><span>Chunk borders</span></label>
+          </div>
+        </div>
+
+        <aside class="factory-hud" aria-label="Chunk cache">
+          <div class="hud-block">
+            <div class="cache-grid" id="cacheGrid" aria-hidden="true"></div>
+            <p class="hud-hint">Each tile is one of 24 cache slots. Once a chunk is built and sent to the client, its slot is reused for the next one.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="chapter" id="sections">
+      <div class="section-head reveal">
+        <h2>Step five: shrink the chunks that do exist</h2>
+        <p class="section-lead">A cached chunk still has to exist as real data while it is serialized. The plain layout is one 16-bit ID per block: 8 KiB per section, 160 KiB per chunk. But most sections above the surface are all air, and most below it are all stone. Storing 4,096 copies of the same ID is wasteful, so the next question was whether a section needs an array at all.</p>
+      </div>
+
+      <div class="two-col two-col--reverse reveal">
+        <div class="section-lab lab-card" id="sectionLab">
+          <div class="lab-top">
+            <h3 class="lab-title">Sections in one chunk</h3>
+            <div class="segmented segmented--small" id="sectionPresets" role="group" aria-label="Section preset">
+              <button type="button" data-preset="rolling" class="is-active" aria-pressed="true">Rolling hills</button>
+              <button type="button" data-preset="flat">Flat</button>
+              <button type="button" data-preset="void">Void</button>
+            </div>
+          </div>
+
+          <div class="section-meter">
+            <div class="meter-head">
+              <div>
+                <span>Memory for these sections</span>
+                <strong id="sectionBytes">40.0 KiB</strong>
+              </div>
+              <div class="meter-side">
+                <button class="text-btn" id="sectionReset" type="button">reset</button>
+              </div>
+            </div>
+            <div class="meter-track" role="img" aria-label="Section memory use compared to a dense chunk">
+              <div class="meter-fill" id="sectionMeterFill"></div>
+              <span class="meter-max">dense chunk: 160 KiB</span>
+            </div>
+            <p class="meter-note" id="sectionSaved">Saves 75% of the block data compared to dense.</p>
+          </div>
+
+          <div class="section-stack" id="sectionStack" aria-label="Twenty chunk sections"></div>
+          <p class="stack-hint">Click a section to collapse or expand it. A mixed section allocates 4,096 × uint16_t, which is 8 KiB. A uniform section stores one value and costs 2 bytes.</p>
+        </div>
+
+        <div class="prose">
+          <p>Each section has 4,096 block positions. Stored as <code>uint16_t</code> IDs, that is <strong>8 KiB per section</strong>, or <strong>160 KiB per chunk</strong> for 20 sections.</p>
+          <p>Only sections that contain more than one block type get an 8 KiB array. A uniform section stores one 16-bit value and a null pointer. In a rolling-hills chunk, 15 of the 20 sections are usually uniform, so the meter starts at 40 KiB instead of 160 KiB. A void world is almost entirely uniform, and a flat world has only a few mixed layers.</p>
+          <div class="fact-stack">
+            <div class="fact">
+              <strong>8 KiB in memory</strong>
+              <span>A mixed section allocates 4,096 <code>uint16_t</code> values. A uniform section keeps a single ID and no array at all.</span>
+            </div>
+            <div class="fact">
+              <strong>Smaller on the wire</strong>
+              <span>Block IDs are <code>uint16_t</code>. Iron Ingot has 493 block types, which fits in a 9-bit field with room for 511. When a mixed section is sent, it goes out as a palette plus one byte per block, 4 KiB, and the whole packet is then compressed with zlib. A uniform section goes out as one palette entry.</span>
+            </div>
+            <div class="fact">
+              <strong>Block states and edits are stored separately</strong>
+              <span>Doors, stairs, chests and similar blocks store their state as a small bitfield in a hash table keyed by position. Player edits go into <code>block_changes[]</code> with coordinates, block ID and dimension, then get applied over generated terrain on load.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="samples">
+      <div class="section-head section-head--doodle reveal">
+        <div class="section-head-copy">
+          <h2>Step six: make rebuilding a chunk cheap</h2>
+          <p class="section-lead">Saving terrain only works if generating it is fast. Sampling cave and ore noise at every block means 4,096 positions times two fields, or 8,192 noise calls per section. Multiply by 20 sections and 441 chunks near a player, and loading a view turns into seconds of CPU. The next question was how much of that detail really needs its own noise call.</p>
+        </div>
+        <figure class="doodle doodle--smart">
+          <img src="assets/doodles/did-smart.png" alt="A doodle character holding up a wrench with a speech bubble that says I did smart." width="375" height="356">
+        </figure>
+      </div>
+
+      <div class="sample-lab lab-card reveal">
+        <div class="sample-grid">
+          <div class="sample-canvas-wrap">
+            <canvas id="sampleCanvas" width="576" height="576" role="img" aria-label="A 16 by 16 block density field. The left side shows every block, the right side is interpolated from a coarser sample grid. Drag the divider to compare."></canvas>
+            <div class="sample-compare-labels" aria-hidden="true">
+              <span>every block</span>
+              <span>sampled</span>
+            </div>
+          </div>
+          <div class="sample-controls">
+            <h3 class="lab-title">Try different sample spacings</h3>
+            <div class="segmented segmented--wrap" id="sampleSpacing" role="group" aria-label="Density sample spacing">
+              <button type="button" data-s="1">Every block</button>
+              <button type="button" data-s="2">Every 2</button>
+              <button type="button" data-s="4" class="is-active" aria-pressed="true">Every 4</button>
+              <button type="button" data-s="8">Every 8</button>
+            </div>
+            <div class="sample-stats">
+              <div>
+                <span>Samples in 2D</span>
+                <strong id="sample2d">16</strong>
+                <small>of 256 cells</small>
+              </div>
+              <div>
+                <span>Noise calls per 16³ section</span>
+                <strong id="sample3d">128</strong>
+                <small>caves and ores</small>
+              </div>
+              <div>
+                <span>Fewer calls</span>
+                <strong id="sampleSaved">64×</strong>
+                <small>8,192 → 128 at spacing 4</small>
+              </div>
+            </div>
+            <p class="sample-caption" id="sampleCaption">A 4×4×4 grid takes 64 samples per field and interpolates the other 4,032 positions. The overall shape stays smooth, without evaluating the noise at every block.</p>
+            <div class="sample-legend">
+              <span><i class="sample-dot"></i>sampled value</span>
+              <span><i class="sample-cell"></i>interpolated cells</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bench-grid reveal">
+        <div class="lab-card interp-lab">
+          <div class="lab-top">
+            <h3 class="lab-title">8 corners make a cell</h3>
+          </div>
+          <canvas id="interpCanvas" width="460" height="330" role="img" aria-label="A rotating cube showing the eight sampled corners of a 4 by 4 by 4 density cell and a probe point that moves inside it."></canvas>
+          <p class="lab-copy">Each 4×4×4 cell stores 8 corner samples. Every block inside blends those corners along x, then z, then y. That blend is trilinear interpolation. Drag the cube to rotate it.</p>
+        </div>
+        <div class="bench-card" id="benchCard">
+          <div class="lab-top">
+            <h3 class="lab-title">What the grid saves</h3>
+          </div>
+          <div class="bench-row">
+            <span>One call per block</span>
+            <div class="bench-track"><div class="bench-bar bench-bar--before"></div></div>
+            <strong>8,192 calls</strong>
+          </div>
+          <div class="bench-row">
+            <span>4×4×4 grid</span>
+            <div class="bench-track"><div class="bench-bar bench-bar--after"></div></div>
+            <strong>128 calls</strong>
+          </div>
+          <p class="bench-foot">Noise calls per section for one density field. Interpolating between those samples is what keeps the terrain smooth with so few of them. In the project's C benchmark, full chunk generation runs at about 2.5 to 3.4 ms with current world features, which is what makes on-demand generation practical.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="threads">
+      <div class="section-head reveal">
+        <h2>Step seven: split the work across a few threads</h2>
+        <p class="section-lead">A server cannot do everything in one place. Iron Ingot spreads the work over a small set of threads, each with one job, and keeps the shared world on the main thread so hot paths do not need locks. Watch one second of server time, then click a lane to read what that thread does.</p>
+      </div>
+
+      <div class="thread-lab lab-card reveal" id="threadLab">
+        <div class="lab-top">
+          <h3 class="lab-title">One second of server time</h3>
+          <div class="thread-controls">
+            <button class="btn btn--small" id="threadPlay" type="button" aria-pressed="true">Pause</button>
+            <div class="segmented segmented--small" id="threadSpeed" role="group" aria-label="Timeline speed">
+              <button type="button" data-speed="1" class="is-active" aria-pressed="true">1×</button>
+              <button type="button" data-speed="2">2×</button>
+              <button type="button" data-speed="4">4×</button>
+            </div>
+          </div>
+        </div>
+        <div class="thread-canvas-wrap">
+          <canvas id="threadCanvas" width="1120" height="380" role="img" aria-label="Animated timeline of the server threads over one second: main thread ticks, thread pool, chunk streamer, chunk workers and async senders. Click a lane to read about that thread."></canvas>
+        </div>
+        <div class="thread-detail" id="threadDetail" aria-live="polite">
+          <div>
+            <h4 id="threadTitle">Main thread</h4>
+            <div class="thread-files" id="threadFiles"></div>
+          </div>
+          <p id="threadText"></p>
+          <ul class="thread-facts" id="threadFacts"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="packets">
+      <div class="section-head reveal">
+        <h2>Step eight: follow a packet through the server</h2>
+        <p class="section-lead">A vanilla 1.21.8 client connects over TCP and speaks protocol 772. After handshake, login and configuration, the connection is in play state. The socket loop reads packets, a handler changes the game state, and the response goes onto the client's send queue. Click a box or send a packet to follow the path.</p>
+      </div>
+
+      <div class="conn-states reveal" aria-label="Connection states">
+        <span>Handshake</span><i aria-hidden="true">→</i>
+        <span>Status or Login</span><i aria-hidden="true">→</i>
+        <span>Configuration</span><i aria-hidden="true">→</i>
+        <span class="is-current">Play</span>
+      </div>
+
+      <div class="prose reveal packets-note">
+        <p>Every packet is framed as a VarInt length, a VarInt packet ID and its payload. When a client connects, the server sets a compression threshold of 256 bytes. After that, packets above the threshold get a second VarInt for the uncompressed length and a zlib-compressed body. Smaller packets set that length to zero and go through as plain bytes.</p>
+      </div>
+
+      <div class="arch-shell reveal">
+              <div class="arch-board">
+                <div class="lab-top">
+                  <h3 class="lab-title">Follow a packet</h3>
+                  <button class="btn btn--small" id="archPlay" type="button"><span aria-hidden="true">▶</span> Send a packet</button>
+                </div>
+
+                <div class="arch-lane">
+                  <div class="arch-lane-head"><strong>Packet path</strong><span>client to server and back</span></div>
+                  <div class="arch-flow">
+                    <button type="button" class="arch-node" data-arch="client"><span class="node-file">vanilla client</span><strong>Minecraft client</strong><small>protocol 772</small></button>
+                    <span class="arch-arrow" aria-hidden="true">→</span>
+                    <button type="button" class="arch-node is-active" data-arch="socket" aria-pressed="true"><span class="node-file">main.c</span><strong>Socket loop</strong><small>non-blocking sockets</small></button>
+                    <span class="arch-arrow" aria-hidden="true">→</span>
+                    <button type="button" class="arch-node" data-arch="state"><span class="node-file">packets.c</span><strong>handlePacket()</strong><small>updates game state</small></button>
+                    <span class="arch-arrow" aria-hidden="true">→</span>
+                    <button type="button" class="arch-node" data-arch="sender"><span class="node-file">tools.c, async.c</span><strong>Async sender</strong><small>queues outgoing packets</small></button>
+                  </div>
+                </div>
+
+                <div class="arch-lane">
+                  <div class="arch-lane-head"><strong>Every tick</strong><span>20 times per second</span></div>
+                  <div class="arch-flow arch-flow--plain">
+                    <button type="button" class="arch-node arch-node--tick" data-arch="tick"><span class="node-file">procedures.c</span><strong>handleServerTick()</strong><small>time, weather, fluids, mobs, projectiles</small></button>
+                    <button type="button" class="arch-node" data-arch="pool"><span class="node-file">async.c</span><strong>Thread pool</strong><small>parallel player state</small></button>
+                    <button type="button" class="arch-node" data-arch="disk"><span class="node-file">serialize.c</span><strong>world.json</strong><small>edits saved every 15 s</small></button>
+                  </div>
+                </div>
+
+                <div class="arch-lane">
+                  <div class="arch-lane-head"><strong>Chunk path</strong><span>generated on demand</span></div>
+                  <div class="arch-flow arch-flow--chunks">
+                    <button type="button" class="arch-node" data-arch="streamer"><span class="node-file">main.c</span><strong>Chunk streamer</strong><small>checks visible chunks</small></button>
+                    <span class="arch-arrow" aria-hidden="true">→</span>
+                    <button type="button" class="arch-node" data-arch="cache"><span class="node-file">chunk_generator.c</span><strong>LRU cache, 24 chunks</strong><small>small sections</small></button>
+                    <div class="arch-side-note">
+                      <span class="side-arrow" aria-hidden="true">↖</span>
+                      <button type="button" class="arch-node arch-node--mini" data-arch="workers"><span class="node-file">worldgen.c</span><strong>Chunk workers, 1 to 6</strong><small>fill the same cache when idle</small></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <aside class="arch-detail" id="archDetail" aria-live="polite">
+                <h3 id="archTitle">Socket loop</h3>
+                <div class="arch-files" id="archFiles"></div>
+                <p id="archBody"></p>
+                <ul class="arch-facts" id="archFacts"></ul>
+                <div class="arch-metric">
+                  <strong id="archMetricValue">~0.07%</strong>
+                  <span id="archMetricLabel">idle CPU with poll() in the project's notes</span>
+                </div>
+              </aside>
+            </div>
+
+    </section>
+
+    <section class="chapter" id="wire">
+      <div class="section-head reveal">
+        <h2>Step nine: make the bytes smaller</h2>
+        <p class="section-lead">Streaming chunks is the heaviest thing the server sends. Two tricks keep packets small: VarInts encode common numbers in fewer bytes, and zlib compresses any packet above the threshold after login. Drag through both examples to see what each one saves.</p>
+      </div>
+
+      <div class="lab-card varint-lab reveal">
+        <h3>Numbers are sent as VarInts</h3>
+        <p class="lab-copy">Packets use VarInts for lengths, IDs and chunk coordinates. Each byte holds 7 bits, and the top bit says if another byte follows. Drag the slider to see how many bytes a number needs.</p>
+        <div class="varint-inputs">
+          <label class="field">
+            <span>value</span>
+            <input id="varintInput" type="number" min="0" max="2147483647" step="1" value="25565" inputmode="numeric">
+          </label>
+          <label class="range-field">
+            <span>drag me</span>
+            <input id="varintRange" type="range" min="0" max="2097151" step="1" value="25565" aria-label="VarInt value slider">
+          </label>
+        </div>
+        <div class="varint-quick" id="varintQuick" role="group" aria-label="Example values">
+          <button type="button" data-v="127">127</button>
+          <button type="button" data-v="128">128</button>
+          <button type="button" data-v="300">300</button>
+          <button type="button" data-v="25565" class="is-active">25565</button>
+          <button type="button" data-v="2097151">2,097,151</button>
+          <button type="button" data-v="123456789">123,456,789</button>
+        </div>
+        <div class="varint-result">
+          <div class="byte-chips" id="varintBytes" aria-live="polite"></div>
+          <p class="varint-meta" id="varintMeta"></p>
+        </div>
+        <div class="frame-diagram" aria-hidden="true">
+          <span class="frame-len">VarInt length</span>
+          <span class="frame-id">VarInt packet ID</span>
+          <span class="frame-payload">payload, zlib compressed after login when over 256 bytes</span>
+        </div>
+      </div>
+
+      <div class="compress-lab lab-card reveal" id="compressLab">
+        <div class="lab-top">
+          <h3 class="lab-title">Chunk packets get compressed</h3>
+          <div class="segmented segmented--small" id="compressModes" role="group" aria-label="Chunk data type">
+            <button type="button" data-chunk="flat" class="is-active" aria-pressed="true">Flat chunk</button>
+            <button type="button" data-chunk="hills">Hills chunk</button>
+            <button type="button" data-chunk="random">Random mix</button>
+          </div>
+        </div>
+        <div class="compress-body">
+          <div class="compress-canvas-wrap">
+            <canvas id="compressCanvas" width="520" height="220" role="img" aria-label="A map of one section's block data next to a bar showing its size before and after zlib compression."></canvas>
+          </div>
+          <div class="compress-side">
+            <p class="lab-copy">After login, any packet at or above 256 bytes is compressed with zlib. Chunk data is the largest packet the server sends, and most of it is 4,096 block indices from sections like this one. Switch the chunk type and watch zlib shrink it.</p>
+            <div class="compress-metrics">
+              <div><span>raw section data</span><strong id="compressRaw">4,096 B</strong></div>
+              <div><span>after zlib</span><strong id="compressZlib">-</strong></div>
+              <div><span>smaller by</span><strong id="compressRatio">-</strong></div>
+            </div>
+            <p class="lab-copy" id="compressNote"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="memory">
+      <div class="section-head reveal">
+        <h2>Step ten: keep the runtime small</h2>
+        <p class="section-lead">Once the world data is small, the runtime itself becomes the biggest cost. A JVM reserves heap and loads classes before a chunk exists. Iron Ingot is plain C with bundled zlib, small thread stacks and a build that loads no shared libraries on Linux.</p>
+      </div>
+
+      <div class="lab-card ram-lab memory-card reveal">
+        <h3>Memory use by build</h3>
+        <p class="lab-copy">The static musl build avoids loading shared libraries, so it stays small. Switch the build and load below to compare numbers from the project's notes.</p>
+        <div class="ram-tabs" id="ramScenarios" role="group" aria-label="Build and load scenario">
+          <button type="button" data-ram="musl-idle">musl, idle</button>
+          <button type="button" data-ram="musl-drain" class="is-active" aria-pressed="true">musl, streaming chunks</button>
+          <button type="button" data-ram="glibc-drain">glibc, streaming chunks</button>
+        </div>
+        <div class="ram-result">
+          <div class="ram-big">
+            <strong id="ramValue">4.2</strong>
+            <span id="ramUnit">MB RSS</span>
+          </div>
+          <span class="ram-scenario-label" id="ramLabel">musl static, full chunk drain</span>
+        </div>
+        <div class="ram-track" id="ramTrack">
+          <div class="ram-bar" id="ramBar"><span id="ramBarLabel">4.2 MB</span></div>
+          <div class="ram-ghost" id="ramGhost" hidden><span id="ramGhostLabel">≈13 MB RSS incl. shared libs</span></div>
+          <div class="ram-limit" aria-hidden="true"><span>10 MB budget</span></div>
+          <div class="ram-ticks" aria-hidden="true"><span>0</span><span>5</span><span>10</span><span>14 MB</span></div>
+        </div>
+        <p class="ram-note" id="ramNote"></p>
+      </div>
+
+      <div class="two-col reveal memory-notes">
+        <div class="prose">
+          <p><strong>Static musl vs glibc.</strong> The musl build links libc and zlib into one executable, so it loads no shared libraries and stays around 1.1 MiB RSS at idle and 4.2 MiB while streaming chunks. The glibc build links libc and libcurl dynamically. Its PSS looks smaller because shared pages are split between processes, while one process's RSS is around 13 MiB. That is why the static musl build is recommended.</p>
+        </div>
+        <div class="prose">
+          <p><strong>Small stacks, low idle cost.</strong> Threads use 128 KiB stacks by default and in the pool, and 256 KiB for the chunk streamer and chunk workers. When no packet or tick is due, the main thread sleeps in <code>poll()</code> instead of spinning. That keeps idle CPU near 0.07% instead of about 3.9% with a 1 ms sleep loop.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="limits">
+      <div class="section-head reveal">
+        <h2>What this approach does not do yet</h2>
+        <p class="section-lead">Every shortcut above has a cost. Rebuilding terrain depends on generation staying deterministic, a small cache depends on fast generation, and collapsing sections works best when most of the world is air or stone. Here is what Iron Ingot covers today and where memory can still grow.</p>
+      </div>
+
+      <div class="limits-grid reveal">
+        <article class="limit-card limit-card--keep">
+          <span class="limit-icon" aria-hidden="true">+</span>
+          <h3>What works</h3>
+          <p>Survival on a vanilla 1.21.8 client, with a small memory footprint.</p>
+          <ul>
+            <li>Overworld, Nether and End, with portals</li>
+            <li>Villages, mineshafts, dungeons and strongholds</li>
+            <li>Chests, crafting, furnaces, farming and fluids</li>
+            <li>Mobs, combat, armor, XP and item drops</li>
+            <li>493 block types and creative inventory</li>
+          </ul>
+        </article>
+        <article class="limit-card limit-card--drop">
+          <span class="limit-icon" aria-hidden="true">×</span>
+          <h3>What is missing</h3>
+          <p>Systems that would add more state or simulation work.</p>
+          <ul>
+            <li>No redstone, enchanting, anvils or brewing</li>
+            <li>Simplified mob AI and incomplete breeding or taming</li>
+            <li>No Fabric or other mod loaders</li>
+            <li>No online-mode Mojang login yet</li>
+          </ul>
+        </article>
+        <article class="limit-card limit-card--cost">
+          <span class="limit-icon" aria-hidden="true">↗</span>
+          <h3>What grows memory</h3>
+          <p>Small by default, not fixed forever.</p>
+          <ul>
+            <li><code>infinite_block_changes</code> lets edits grow without a cap</li>
+            <li>More players, mobs, cache slots or view distance all add memory</li>
+            <li>A glibc build is around 13 MB RSS with shared libraries counted</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="chapter" id="ai">
+      <div class="section-head section-head--doodle reveal">
+        <div class="section-head-copy">
+          <h2>How AI helped build it</h2>
+          <p class="section-lead">The design and the structure are mine. Most of the C was written with an AI assistant helping, because C is not where I'm strongest.</p>
+        </div>
+        <figure class="doodle doodle--ai">
+          <img src="assets/doodles/ai-help.png" alt="A doodle character drawing on a tablet while a small robot leans over to help." width="472" height="303">
+        </figure>
+      </div>
+
+      <div class="two-col reveal">
+        <div class="prose">
+          <p>I'm an experienced programmer. I know how to structure systems and how data should move around. What I'm less good at is the low-level part: the exact lifetime of a buffer, the right way to pack a packet field, how zlib and libc behave in the corners, or why one struct layout costs more than another. Those are the gaps AI filled in.</p>
+          <p>Mostly it worked like a fast co-writer. I decided what the server should do and how the pieces fit together, and it helped turn that into C, write the repetitive parts, catch edge cases, and explain APIs I hadn't used before. The architecture is mine. AI helped with the C.</p>
+          <p>The repo's README estimates that about 46% of tracked lines had AI assistance. The chart here uses the same numbers, grouped into a few areas so it is easier to read.</p>
+        </div>
+
+        <div class="lab-card ai-chart" id="aiChart">
+          <div class="lab-top">
+            <h3 class="lab-title">Estimated AI-assisted code</h3>
+          </div>
+          <div class="ai-total">
+            <div class="ai-percent">
+              <strong>46%</strong>
+              <span>of tracked lines</span>
+            </div>
+            <div class="ai-split-wrap">
+              <div class="ai-split" role="img" aria-label="46 percent of tracked lines are AI-assisted, 54 percent were written without AI.">
+                <span class="ai-split-ai"></span>
+                <span class="ai-split-human"></span>
+              </div>
+              <div class="ai-legend">
+                <span><i class="ai-swatch ai-swatch--ai"></i>AI-assisted <strong>29,637</strong></span>
+                <span><i class="ai-swatch ai-swatch--human"></i>without AI <strong>34,799</strong></span>
+              </div>
+            </div>
+            <p class="ai-total-copy">About <strong>29,637</strong> of <strong>64,436</strong> tracked text lines were estimated AI-assisted.</p>
+          </div>
+
+          <h4 class="ai-subhead">Where the AI-assisted lines are</h4>
+          <div class="ai-stack" role="img" aria-label="Share of AI-assisted project lines: procedures.c 25 percent, packets.c 15 percent, worldgen.c 11 percent, other src 22 percent, scripts and docs 14 percent, headers 7 percent, smaller files 7 percent.">
+            <span class="ai-seg ai-seg--1" style="--n: 4453"></span>
+            <span class="ai-seg ai-seg--2" style="--n: 2638"></span>
+            <span class="ai-seg ai-seg--3" style="--n: 1928"></span>
+            <span class="ai-seg ai-seg--4" style="--n: 3960"></span>
+            <span class="ai-seg ai-seg--5" style="--n: 2462"></span>
+            <span class="ai-seg ai-seg--6" style="--n: 1215"></span>
+            <span class="ai-seg ai-seg--7" style="--n: 1234"></span>
+          </div>
+          <ul class="ai-list">
+            <li><i class="ai-dot ai-seg--1"></i><span>procedures.c</span><em>25%</em><strong>4,453</strong></li>
+            <li><i class="ai-dot ai-seg--2"></i><span>packets.c</span><em>15%</em><strong>2,638</strong></li>
+            <li><i class="ai-dot ai-seg--3"></i><span>worldgen.c</span><em>11%</em><strong>1,928</strong></li>
+            <li><i class="ai-dot ai-seg--4"></i><span>other <code>src/</code></span><em>22%</em><strong>3,960</strong></li>
+            <li><i class="ai-dot ai-seg--5"></i><span>scripts, docs &amp; this page</span><em>14%</em><strong>2,462</strong></li>
+            <li><i class="ai-dot ai-seg--6"></i><span>headers &amp; generated files</span><em>7%</em><strong>1,215</strong></li>
+            <li><i class="ai-dot ai-seg--7"></i><span>smaller files</span><em>7%</em><strong>1,234</strong></li>
+          </ul>
+          <p class="ai-chart-foot">Vendored zlib and cJSON are left out of the breakdown because they are third-party code. Files under 60 estimated AI lines are grouped into the last row.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="outro" id="recap">
+      <div class="outro-inner reveal">
+        <div class="outro-hero">
+          <img class="outro-logo" src="assets/irongingot-title.png" alt="Iron Ingot" width="1003" height="166">
+          <figure class="doodle doodle--thumbs">
+            <img src="assets/doodles/thumbs-up.png" alt="A smiling blocky character giving a thumbs up." width="240" height="237">
+          </figure>
+        </div>
+        <h2>None of these steps works alone</h2>
+        <div class="dep-graph" id="depGraph">
+          <svg class="dep-lines" id="depLines" aria-hidden="true"></svg>
+          <ol class="dep-grid" id="depGrid">
+            <li class="dep-node dep-node--1" data-step="1">
+              <a class="recap-link" href="#regenerate">
+                <span class="recap-num">1</span>
+                <h3>Rebuild terrain instead of storing it</h3>
+                <p>A seed and a generator recreate unedited land, so terrain never has to live on disk or in memory.</p>
+                <span class="dep-needs">Needs 6</span>
+              </a>
+            </li>
+            <li class="dep-node dep-node--2" data-step="2">
+              <a class="recap-link" href="#worldgen">
+                <span class="recap-num">2</span>
+                <h3>Build each chunk in passes</h3>
+                <p>Height, surface, caves, ores and features are all pure functions of the seed and coordinates.</p>
+              </a>
+            </li>
+            <li class="dep-node dep-node--3" data-step="3">
+              <a class="recap-link" href="#edits">
+                <span class="recap-num">3</span>
+                <h3>Save only what changes</h3>
+                <p>world.json holds block edits, players, mobs and changed block states. Generated blocks are left out.</p>
+                <span class="dep-needs">Needs 1</span>
+              </a>
+            </li>
+            <li class="dep-node dep-node--4" data-step="4">
+              <a class="recap-link" href="#factory">
+                <span class="recap-num">4</span>
+                <h3>Keep a cache, not a world</h3>
+                <p>Chunks are built on demand, sent to the client, and overwritten in a 24-slot cache.</p>
+                <span class="dep-needs">Needs 1, 5 and 7</span>
+              </a>
+            </li>
+            <li class="dep-node dep-node--5" data-step="5">
+              <a class="recap-link" href="#sections">
+                <span class="recap-num">5</span>
+                <h3>Collapse uniform sections</h3>
+                <p>All-air or all-stone sections take one value instead of an 8 KiB array.</p>
+              </a>
+            </li>
+            <li class="dep-node dep-node--6" data-step="6">
+              <a class="recap-link" href="#samples">
+                <span class="recap-num">6</span>
+                <h3>Sample noise on a coarse grid</h3>
+                <p>A 4×4×4 grid cuts 8,192 noise calls per section down to 128 and interpolates the rest.</p>
+                <span class="dep-needs">Needs 2</span>
+              </a>
+            </li>
+            <li class="dep-node dep-node--7" data-step="7">
+              <a class="recap-link" href="#threads">
+                <span class="recap-num">7</span>
+                <h3>Split the work across small threads</h3>
+                <p>The streamer, chunk workers, thread pool and per-client senders each get one job.</p>
+                <span class="dep-needs">Needs 10</span>
+              </a>
+            </li>
+            <li class="dep-node dep-node--8" data-step="8">
+              <a class="recap-link" href="#packets">
+                <span class="recap-num">8</span>
+                <h3>Queue packets for async senders</h3>
+                <p>The main thread changes state and queues replies. Sender threads drain the queues in order.</p>
+                <span class="dep-needs">Needs 7</span>
+              </a>
+            </li>
+            <li class="dep-node dep-node--9" data-step="9">
+              <a class="recap-link" href="#wire">
+                <span class="recap-num">9</span>
+                <h3>Shrink the bytes on the wire</h3>
+                <p>VarInts keep small numbers short, and zlib compresses chunk packets above 256 bytes.</p>
+                <span class="dep-needs">Needs 5 and 8</span>
+              </a>
+            </li>
+            <li class="dep-node dep-node--10" data-step="10">
+              <a class="recap-link" href="#memory">
+                <span class="recap-num">10</span>
+                <h3>Keep the runtime small</h3>
+                <p>Plain C, bundled zlib, small thread stacks and a static musl build keep the baseline near 1 MB.</p>
+              </a>
+            </li>
+          </ol>
+        </div>
+        <p class="dep-legend"><span aria-hidden="true">→</span> arrows point from a step to the step that needs it. Click a card to jump to its section.</p>
+        <p class="outro-sub">Rebuilding from a seed only saves memory if generation is fast and chunks are small. A 24-slot cache only works if a chunk takes a few milliseconds to build. Stacked together, those choices are what bring a 1.21.8 server from gigabytes to about <strong>7 MB</strong>.</p>
+        <div class="outro-actions">
+          <a class="btn btn--primary" href="https://github.com/TheShovel/irongingot" target="_blank" rel="noopener">Read the source on GitHub <span aria-hidden="true">↗</span></a>
+          <a class="btn" href="https://theshovel.rocks/irongingot/" target="_blank" rel="noopener">Iron Ingot homepage <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p class="footer-legal">The Minecraft logo and brand are not ours. This site is not affiliated with Mojang or Microsoft.</p>
+    </div>
+  </footer>
+
+  <noscript>
+    <div class="noscript-note">The examples and the 3D world need JavaScript. Enable it and reload the page.</div>
+  </noscript>
+  <script src="js/core.js"></script>
+  <script src="js/page.js"></script>
+  <script src="js/vanilla.js"></script>
+  <script src="js/voxel3d.js"></script>
+  <script src="js/chunkdata.js"></script>
+  <script src="js/worldgen.js"></script>
+  <script src="js/editchunk.js"></script>
+  <script src="js/amnesia.js"></script>
+  <script src="js/voxel.js"></script>
+  <script src="js/sections.js"></script>
+  <script src="js/samples.js"></script>
+  <script src="js/interp.js"></script>
+  <script src="js/threads.js"></script>
+  <script src="js/machine.js"></script>
+  <script src="js/compress.js"></script>
+</body>
+</html>
