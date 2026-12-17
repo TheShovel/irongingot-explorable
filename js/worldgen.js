@@ -117,7 +117,7 @@
     setPlayLabel();
     if (stage >= 4) {
       stage = 1;
-      render();
+      render({ fromEmpty: true });
     }
     scheduleNext();
   }
@@ -127,7 +127,7 @@
       stopPlay();
       introPlayed = true;
       stage = Number(btn.getAttribute("data-stage")) || 1;
-      render();
+      render({ fromEmpty: true });
     });
   });
 
