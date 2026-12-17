@@ -587,11 +587,121 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .section-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: clamp(16px, 2.5vw, 26px);
+  align-items: center;
   max-width: 100%;
   margin-bottom: clamp(22px, 3vw, 32px);
   padding: clamp(18px, 2.5vw, 26px);
-  border: 1px solid var(--mc-border);
-  background: rgba(20, 23, 21, 0.93);
+  border: 2px solid var(--mc-border-strong);
+  border-top: 4px solid var(--block-accent, var(--mc-grass));
+  background: rgba(20, 23, 21, 0.94);
+  box-shadow: 0 6px 0 #090b0a, 6px 6px 0 #090b0a;
+}
+
+.section-head.is-visible {
+  transform: perspective(950px) rotateX(var(--card-rx, 0deg)) rotateY(var(--card-ry, 0deg));
+  transition: opacity 0.35s ease, transform 0.14s ease-out, border-color 0.16s ease, box-shadow 0.14s ease;
+}
+
+.section-head:hover {
+  border-color: var(--block-accent, var(--mc-gold));
+}
+
+.section-head.is-pressed {
+  animation: cardBlockPress 0.24s steps(3, end);
+}
+
+@keyframes cardBlockPress {
+  0% {
+    transform: perspective(950px) translate3d(0, 0, 0);
+  }
+  45% {
+    transform: perspective(950px) translate3d(3px, 4px, 0);
+    box-shadow: 0 2px 0 #090b0a, 2px 2px 0 #090b0a;
+  }
+  100% {
+    transform: perspective(950px) translate3d(0, 0, 0);
+  }
+}
+
+.section-head-copy {
+  min-width: 0;
+}
+
+.title-block-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+  perspective: 440px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  outline: none;
+}
+
+.title-block-stage::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  width: 62px;
+  height: 12px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 72%);
+  pointer-events: none;
+}
+
+.title-block-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.title-block-stage:focus-visible {
+  outline: 2px solid var(--block-accent, var(--mc-gold));
+  outline-offset: 2px;
+}
+
+.mc-cube {
+  position: relative;
+  z-index: 1;
+  width: 64px;
+  height: 64px;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.mc-face {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  backface-visibility: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.28);
+}
+
+.mc-face--front  { transform: translateZ(32px); }
+.mc-face--back   { transform: rotateY(180deg) translateZ(32px); }
+.mc-face--right  { transform: rotateY(90deg) translateZ(32px); }
+.mc-face--left   { transform: rotateY(-90deg) translateZ(32px); }
+.mc-face--top    { transform: rotateX(90deg) translateZ(32px); }
+.mc-face--bottom { transform: rotateX(-90deg) translateZ(32px); }
+
+.title-block-fx {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 160px;
+  height: 160px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  image-rendering: pixelated;
 }
 
 .section-head h2 {
@@ -619,15 +729,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .section-head--doodle {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: clamp(16px, 3vw, 36px);
-  align-items: center;
-  max-width: 100%;
-}
-
-.section-head--doodle .section-head-copy {
-  min-width: 0;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: clamp(16px, 2.5vw, 32px);
 }
 
 .doodle {
@@ -643,6 +746,7 @@ input[type="range"]::-moz-range-thumb {
   height: auto;
   opacity: 0.85;
   filter: invert(1);
+  mix-blend-mode: screen;
   transform: rotate(var(--doodle-tilt, -2deg));
 }
 
@@ -3634,9 +3738,20 @@ html.js .reveal.is-visible {
   .section-head h2 {
     font-size: clamp(1rem, 4.8vw, 1.4rem);
   }
+  .section-head,
   .section-head--doodle {
     grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
     gap: 14px;
+    text-align: center;
+  }
+  .section-lead {
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .title-block-stage {
+    width: 96px;
+    height: 96px;
   }
   .doodle--question { --doodle-size: 140px; }
   .doodle--save,
