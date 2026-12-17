@@ -63,13 +63,13 @@
       grid.classList.add("is-animated");
       grid.setAttribute("aria-label", mode.aria);
       copy.innerHTML = mode.copy;
-      footnote.textContent = mode.footnote;
+      if (footnote) footnote.textContent = mode.footnote;
       leftLabel.textContent = mode.leftLabel;
       left.innerHTML = mode.left;
-      leftNote.textContent = mode.leftNote;
+      if (leftNote) leftNote.textContent = mode.leftNote;
       rightLabel.textContent = mode.rightLabel;
       right.innerHTML = mode.right;
-      rightNote.textContent = mode.rightNote;
+      if (rightNote) rightNote.textContent = mode.rightNote;
     }
     box.addEventListener("click", function (e) {
       var btn = e.target.closest("button[data-mode]");

@@ -116,7 +116,9 @@
       vdValue.textContent = String(radius);
       vdChunks.textContent = chunks.toLocaleString("en-US");
       vdMemory.innerHTML = mib.toFixed(1) + " <small>MiB</small>";
-      vdNote.textContent = "At view distance " + radius + " a square of " + (radius * 2 + 1) + "×" + (radius * 2 + 1) + " chunks loads around one player. The raw block IDs alone would take " + mib.toFixed(1) + " MiB. That is only the block array: lighting, heightmaps, entities and the JVM all sit on top of it.";
+      if (vdNote) {
+        vdNote.textContent = "At view distance " + radius + " a square of " + (radius * 2 + 1) + "×" + (radius * 2 + 1) + " chunks loads around one player. The raw block IDs alone would take " + mib.toFixed(1) + " MiB. That is only the block array: lighting, heightmaps, entities and the JVM all sit on top of it.";
+      }
       canvas.setAttribute("aria-label", "A 33 by 33 grid of chunks. The player is at the center and the loaded square covers view distance " + radius + ".");
     }
 

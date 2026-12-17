@@ -13,7 +13,6 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="scroll-progress" aria-hidden="true"><span id="scrollProgressFill"></span></div>
   <main id="main">
     <section class="hero" id="top">
       <div class="hero-inner">
@@ -28,10 +27,7 @@
           <p class="hero-lead">A normal Minecraft server usually gets 2 to 4 GB of RAM. Iron Ingot runs a 1.21.8 survival world in about <strong>7 MB</strong>. Here's why vanilla eats so much memory, and the shortcuts I used to get around it.</p>
           <figure class="game-shot">
             <img src="assets/irongingot-gameplay.png" alt="Two players standing on wooden planks in a grassy Minecraft landscape on an Iron Ingot server." width="1320" height="932">
-            <figcaption>
-              <span>Running on a vanilla 1.21.8 client.</span>
-              <span>Two players on an Iron Ingot server.</span>
-            </figcaption>
+            <figcaption>Running on a vanilla 1.21.8 client.</figcaption>
           </figure>
         </div>
 
@@ -49,15 +45,12 @@
             <div>
               <span id="ramStatLeftLabel">typical heap</span>
               <strong id="ramStatLeft">2 to 4 <small>GB</small></strong>
-              <em id="ramStatLeftNote">grows as players and chunks load</em>
             </div>
             <div>
               <span id="ramStatRightLabel">chunks in view</span>
               <strong id="ramStatRight">441</strong>
-              <em id="ramStatRightNote">view distance 10, one player</em>
             </div>
           </div>
-          <p class="ram-footnote" id="ramFootnote">Typical heap for vanilla Java. One player at view distance 10 loads a 21×21 grid of chunks before anything else is counted.</p>
         </aside>
       </div>
     </section>
@@ -74,10 +67,10 @@
       </div>
 
       <div class="vanilla-facts reveal">
-        <div><span>View distance 10</span><strong>441</strong><small>chunks in a 21×21 square around one player</small></div>
-        <div><span>Blocks per chunk</span><strong>81,920</strong><small>20 sections × 4,096 positions</small></div>
-        <div><span>Unpacked 16-bit IDs</span><strong>160 KiB</strong><small>per chunk as plain uint16_t</small></div>
-        <div><span>One player's view</span><strong>~69 MiB</strong><small>441 chunks of raw IDs, before lighting, mobs, or Java</small></div>
+        <div><span>View distance 10</span><strong>441</strong></div>
+        <div><span>Blocks per chunk</span><strong>81,920</strong></div>
+        <div><span>Unpacked 16-bit IDs</span><strong>160 KiB</strong></div>
+        <div><span>One player's view</span><strong>~69 MiB</strong></div>
       </div>
 
       <div class="vanilla-grid reveal">
@@ -107,10 +100,9 @@
               Your browser can't play this clip.
             </video>
           </div>
-          <figcaption>The first devlog. The fork could already connect to a vanilla client.</figcaption>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 01</span><time datetime="2026-06-03">June 3, 2026</time><span>2h 22m logged</span></p>
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 01</span><time datetime="2026-06-03">June 3, 2026</time></p>
           <h3>It started as a tiny fork</h3>
           <blockquote class="devlog-quote">“where it all starts… this is where the project is as of joining stardance! Been mainly working on making stuff easier to update and improving the build process so far. Next up: THE NETHER”</blockquote>
           <p>I started Iron Ingot by forking Bareiron, a tiny Minecraft server by PortalRunner. It couldn't do much yet, but it already spoke to a vanilla 1.21.8 client. Over the next 17 days and 12 devlogs, I built it out into a survival server while trying to keep it around 7 MB.</p>
@@ -143,7 +135,6 @@
                   <strong id="vdMemory">69.0 <small>MiB</small></strong>
                 </div>
               </div>
-              <p class="lab-copy" id="vdNote">160 KiB per chunk assumes a plain 16-bit ID per block. That's just the block array—lighting, heightmaps, entities, and the JVM all sit on top.</p>
             </div>
           </div>
         </div>
@@ -216,7 +207,6 @@
                 <span>Only the seed and chunk coordinates are left.</span>
               </div>
             </div>
-            <span class="map-hint">click a chunk</span>
           </div>
           <div class="amnesia-actions">
             <button class="btn btn--small btn--danger" id="amnesiaForget" type="button">Forget the terrain</button>
@@ -272,10 +262,9 @@
             <figure><img src="assets/devlogs/3838-3.webp" alt="A piglin standing on blackstone beside a lava lake in the Nether." width="769" height="826" loading="lazy"><figcaption>Piglins</figcaption></figure>
             <figure><img src="assets/devlogs/3838-4.webp" alt="An End portal with eyes of ender active in a stronghold room lit by torches." width="1124" height="858" loading="lazy"><figcaption>Stronghold portal</figcaption></figure>
           </div>
-          <figcaption>Screenshots from June 7: fish, a Nether tower, a piglin, and a stronghold portal.</figcaption>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 07</span><time datetime="2026-06-07">June 7, 2026</time><span>5h 30m logged</span></p>
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 07</span><time datetime="2026-06-07">June 7, 2026</time></p>
           <h3>Fish, towers and a huge devlog</h3>
           <blockquote class="devlog-quote">“FISH! Fish mobs now spawn in water, and drop fish that you can cook… I also worked on nether structures! 2 different type of structures can now spawn in the nether: towers based on fortresses, and those places where the piglings live.”</blockquote>
           <p>Big update: fish with their own pathfinding, piglins with trading, underground strongholds with End portals, plus farming and bread. Two days later, devlog 8 added bows, ender pearls, the End, endermen, and dungeons with loot.</p>
@@ -295,10 +284,9 @@
                 Your browser can't play this clip.
               </video>
             </div>
-            <figcaption>Testing a village house with a debug view.</figcaption>
           </figure>
           <div class="devlog-copy">
-            <p class="devlog-meta"><span class="devlog-tag">Devlog 04</span><time datetime="2026-06-05">June 5, 2026</time><span>3h 12m logged</span></p>
+            <p class="devlog-meta"><span class="devlog-tag">Devlog 04</span><time datetime="2026-06-05">June 5, 2026</time></p>
             <h3>Structures before the Nether</h3>
             <blockquote class="devlog-quote">“to make the nether cool, i need some more systems in place! so i started working on structures!”</blockquote>
             <p>Villages and wooden tunnels started spawning around the world, with some structures adapting to the terrain underneath. Most of the time went into fighting the Minecraft client over chest and door data—one tiny mismatch and it immediately kicks you.</p>
@@ -314,10 +302,9 @@
                 Your browser can't play this clip.
               </video>
             </div>
-            <figcaption>A village using connected blocks and vanilla NBT buildings.</figcaption>
           </figure>
           <div class="devlog-copy">
-            <p class="devlog-meta"><span class="devlog-tag">Devlog 10</span><time datetime="2026-06-13">June 13, 2026</time><span>6h 45m logged</span></p>
+            <p class="devlog-meta"><span class="devlog-tag">Devlog 10</span><time datetime="2026-06-13">June 13, 2026</time></p>
             <h3>Real vanilla buildings from NBT</h3>
             <blockquote class="devlog-quote">“This took WAY longer than i thought, but… the server can now read and load vanilla buildings from the nbt data!!! Wohoo!!!”</blockquote>
             <p>The server could finally load real Minecraft structure files instead of only hand-coded ones. This update also added connected fences, glass panes, hanging lanterns, and villager jobs/outfits/trading, plus fixes for a few GitHub bug reports and better terrain blending.</p>
@@ -371,10 +358,6 @@
         </aside>
       </div>
 
-      <div class="prose reveal edit-note">
-        <p><code>world.json</code> also holds players, persistent mobs, and interactive block states tied to edited blocks. Generated terrain, trees, and ores are never written, so the save file stays tiny even in a huge world.</p>
-      </div>
-
       <aside class="devlog-card devlog-card--split reveal">
         <figure class="devlog-media">
           <div class="devlog-frame">
@@ -383,10 +366,9 @@
               Your browser can't play this clip.
             </video>
           </div>
-          <figcaption>Spiders, creepers, shields, and sound from the same devlog that switched saves to JSON.</figcaption>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 09</span><time datetime="2026-06-11">June 11, 2026</time><span>6h 43m logged</span></p>
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 09</span><time datetime="2026-06-11">June 11, 2026</time></p>
           <h3>Dumping the old binary saves</h3>
           <blockquote class="devlog-quote">“i finally dumped the binary format that the original bareiron used for saving. It SUCKED. It was unreliable and hard to work with. So i just went to a json solution… This change also fixes a bug with chest data getting corrupted!”</blockquote>
           <p>Bareiron's binary save format kept corrupting chest data and was painful to debug. Switching to <code>world.json</code> fixed that and made saves easy to inspect. That same update added spiders, creepers, skeletons, shields, and sound packets.</p>
@@ -498,7 +480,7 @@
           </div>
 
           <div class="section-stack" id="sectionStack" aria-label="Twenty chunk sections"></div>
-          <p class="stack-hint">Click a section to toggle it. Mixed sections allocate 4,096 × uint16_t (8 KiB); uniform sections store a single 2-byte value.</p>
+          <p class="stack-hint">Click any section to toggle it.</p>
         </div>
 
         <div class="prose">
@@ -568,10 +550,6 @@
               </div>
             </div>
             <p class="sample-caption" id="sampleCaption">A 4×4×4 grid takes 64 samples per field and interpolates the other 4,032 positions. Shapes stay smooth without evaluating noise on every block.</p>
-            <div class="sample-legend">
-              <span><i class="sample-dot"></i>sampled value</span>
-              <span><i class="sample-cell"></i>interpolated cells</span>
-            </div>
           </div>
         </div>
       </div>
@@ -604,7 +582,7 @@
 
       <aside class="devlog-card reveal">
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 07</span><time datetime="2026-06-07">June 7, 2026</time><span>5h 30m logged</span></p>
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 07</span><time datetime="2026-06-07">June 7, 2026</time></p>
           <h3>The CPU drop</h3>
           <blockquote class="devlog-quote">“And… last but not least, i reduced cpu usage by 70%!!!!! CRAZY!!! Yes the ram usage is still under 10mb, and now the cpu usage floats around 0.1 to 5% in intense situations.”</blockquote>
           <p>Cleaning up the hot paths cut CPU usage by 70% while keeping RAM under 10 MB, even after adding fish, Nether structures, piglins, and farming.</p>
@@ -658,10 +636,6 @@
         <span class="is-current">Play</span>
       </div>
 
-      <div class="prose reveal packets-note">
-        <p>Every packet is framed with a VarInt length, a VarInt packet ID, and its payload. On login, the server sets a 256-byte compression threshold: anything larger gets an uncompressed-length VarInt and a zlib body, while smaller packets set that length to zero and go through raw.</p>
-      </div>
-
       <div class="arch-shell reveal">
         <div class="arch-board">
           <div class="lab-top">
@@ -672,34 +646,34 @@
           <div class="arch-lane">
             <div class="arch-lane-head"><strong>Packet path</strong><span>client to server and back</span></div>
             <div class="arch-flow">
-              <button type="button" class="arch-node" data-arch="client"><span class="node-file">vanilla client</span><strong>Minecraft client</strong><small>protocol 772</small></button>
+              <button type="button" class="arch-node" data-arch="client"><strong>Minecraft client</strong><small>protocol 772</small></button>
               <span class="arch-arrow" aria-hidden="true">→</span>
-              <button type="button" class="arch-node is-active" data-arch="socket" aria-pressed="true"><span class="node-file">main.c</span><strong>Socket loop</strong><small>non-blocking sockets</small></button>
+              <button type="button" class="arch-node is-active" data-arch="socket" aria-pressed="true"><strong>Socket loop</strong><small>non-blocking sockets</small></button>
               <span class="arch-arrow" aria-hidden="true">→</span>
-              <button type="button" class="arch-node" data-arch="state"><span class="node-file">packets.c</span><strong>handlePacket()</strong><small>updates game state</small></button>
+              <button type="button" class="arch-node" data-arch="state"><strong>handlePacket()</strong><small>updates game state</small></button>
               <span class="arch-arrow" aria-hidden="true">→</span>
-              <button type="button" class="arch-node" data-arch="sender"><span class="node-file">tools.c, async.c</span><strong>Async sender</strong><small>queues outgoing packets</small></button>
+              <button type="button" class="arch-node" data-arch="sender"><strong>Async sender</strong><small>queues outgoing packets</small></button>
             </div>
           </div>
 
           <div class="arch-lane">
             <div class="arch-lane-head"><strong>Every tick</strong><span>20 times per second</span></div>
             <div class="arch-flow arch-flow--plain">
-              <button type="button" class="arch-node arch-node--tick" data-arch="tick"><span class="node-file">procedures.c</span><strong>handleServerTick()</strong><small>time, weather, fluids, mobs, projectiles</small></button>
-              <button type="button" class="arch-node" data-arch="pool"><span class="node-file">async.c</span><strong>Thread pool</strong><small>parallel player state</small></button>
-              <button type="button" class="arch-node" data-arch="disk"><span class="node-file">serialize.c</span><strong>world.json</strong><small>edits saved every 15 s</small></button>
+              <button type="button" class="arch-node arch-node--tick" data-arch="tick"><strong>handleServerTick()</strong><small>time, weather, fluids, mobs, projectiles</small></button>
+              <button type="button" class="arch-node" data-arch="pool"><strong>Thread pool</strong><small>parallel player state</small></button>
+              <button type="button" class="arch-node" data-arch="disk"><strong>world.json</strong><small>edits saved every 15 s</small></button>
             </div>
           </div>
 
           <div class="arch-lane">
             <div class="arch-lane-head"><strong>Chunk path</strong><span>generated on demand</span></div>
             <div class="arch-flow arch-flow--chunks">
-              <button type="button" class="arch-node" data-arch="streamer"><span class="node-file">main.c</span><strong>Chunk streamer</strong><small>checks visible chunks</small></button>
+              <button type="button" class="arch-node" data-arch="streamer"><strong>Chunk streamer</strong><small>checks visible chunks</small></button>
               <span class="arch-arrow" aria-hidden="true">→</span>
-              <button type="button" class="arch-node" data-arch="cache"><span class="node-file">chunk_generator.c</span><strong>LRU cache, 24 chunks</strong><small>small sections</small></button>
+              <button type="button" class="arch-node" data-arch="cache"><strong>LRU cache, 24 chunks</strong><small>small sections</small></button>
               <div class="arch-side-note">
                 <span class="side-arrow" aria-hidden="true">↖</span>
-                <button type="button" class="arch-node arch-node--mini" data-arch="workers"><span class="node-file">worldgen.c</span><strong>Chunk workers, 1 to 6</strong><small>fill the same cache when idle</small></button>
+                <button type="button" class="arch-node arch-node--mini" data-arch="workers"><strong>Chunk workers, 1 to 6</strong><small>fill the same cache when idle</small></button>
               </div>
             </div>
           </div>
@@ -725,10 +699,9 @@
               Your browser can't play this clip.
             </video>
           </div>
-          <figcaption>A busy village after the recipe book, durability, trading, and packet rewrite.</figcaption>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 11</span><time datetime="2026-06-15">June 15, 2026</time><span>6h 34m logged</span></p>
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 11</span><time datetime="2026-06-15">June 15, 2026</time></p>
           <h3>Finally smooth multiplayer</h3>
           <blockquote class="devlog-quote">“but most importantly, a big change in the packet code that makes multiplayer incredibly smooth now.”</blockquote>
           <p>Most of June 15 went into rewriting how packets get queued and sent so multiplayer stopped feeling janky. The same update added the recipe book, item durability, underwater breathing, critical hits, and villager trading.</p>
@@ -831,10 +804,7 @@
         <p class="ram-note" id="ramNote"></p>
       </div>
 
-      <div class="two-col reveal memory-notes">
-        <div class="prose">
-          <p>With static musl, libc and zlib compile straight into one binary, so it sits around 1.1 MiB RSS idle and 4.2 MiB while streaming chunks. The dynamic glibc build links libc and libcurl; its PSS looks lower because shared pages get split across processes, but a single process's RSS is around 13 MiB. That's why I recommend the static musl build.</p>
-        </div>
+      <div class="reveal memory-notes">
         <div class="prose">
           <p>Threads default to 128 KiB stacks (256 KiB for the chunk streamer and workers). When no packet or tick is due, the main thread sleeps in <code>poll()</code> instead of spinning, keeping idle CPU near 0.07% instead of ~3.9% with a 1 ms sleep loop.</p>
         </div>
@@ -849,10 +819,9 @@
                 Your browser can't play this clip.
               </video>
             </div>
-            <figcaption>Flint and steel, creative mode, and early Nether testing.</figcaption>
           </figure>
           <div class="devlog-copy">
-            <p class="devlog-meta"><span class="devlog-tag">Devlog 02</span><time datetime="2026-06-04">June 4, 2026</time><span>2h 35m logged</span></p>
+            <p class="devlog-meta"><span class="devlog-tag">Devlog 02</span><time datetime="2026-06-04">June 4, 2026</time></p>
             <h3>Still 7 MB somehow</h3>
             <blockquote class="devlog-quote">“This server still running on 7mb of ram btw B) AND IM DOING MY BEST TO KEEP IT THAT WAY!!!! :3”</blockquote>
             <p>Added flint and steel, the Nether, creative mode, and noclip. You couldn't build a portal in survival yet since obsidian and flint weren't obtainable, but the whole thing was still sitting around 7 MB.</p>
@@ -868,10 +837,9 @@
                 Your browser can't play this clip.
               </video>
             </div>
-            <figcaption>Per-chunk Nether lighting to keep memory low.</figcaption>
           </figure>
           <div class="devlog-copy">
-            <p class="devlog-meta"><span class="devlog-tag">Devlog 05</span><time datetime="2026-06-05">June 5, 2026</time><span>3h 37m logged</span></p>
+            <p class="devlog-meta"><span class="devlog-tag">Devlog 05</span><time datetime="2026-06-05">June 5, 2026</time></p>
             <h3>The musl segfault</h3>
             <blockquote class="devlog-quote">“most of the time i spent was fixing a segmentation fault caused by musl. It took me so long… Turns out, it was just a memory allocation bug.”</blockquote>
             <p>The static musl build kept crashing whenever a player joined, while glibc let it slide. Turned out to be a bad memory allocation bug. After fixing it, I added per-chunk lighting in the Nether—it leaves visible seams along chunk borders, which was a deliberate tradeoff to stay near 7 MB.</p>
@@ -931,10 +899,9 @@
               Your browser can't play this clip.
             </video>
           </div>
-          <figcaption>Bows, stuck arrows, ender pearls, endermen, and dungeons.</figcaption>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 08</span><time datetime="2026-06-09">June 9, 2026</time><span>4h 14m logged</span></p>
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 08</span><time datetime="2026-06-09">June 9, 2026</time></p>
           <h3>Bows, pearls and the End</h3>
           <blockquote class="devlog-quote">“Bows, with arrows that get shot with proper physics, and also get stuck to the ground if you miss! Ender pearls! They are… ender pearls! They teleport you.”</blockquote>
           <p>Added bows with arrows that stick into blocks, ender pearls, the End with endermen, and dungeons with zombies and loot chests.</p>
@@ -947,10 +914,9 @@
           <div class="devlog-frame devlog-frame--image">
             <img src="assets/devlogs/21919-1.webp" alt="GitHub issue list of bug reports filed by Akupernog for versions v1.6.1 through v1.6.5, showing 6 open and 14 closed." width="833" height="816" loading="lazy">
           </div>
-          <figcaption>The issue tracker after Ship #1: 14 closed, 6 still open.</figcaption>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Ship #1</span><time datetime="2026-07-10">July 10, 2026</time><span>3h 37m logged</span></p>
+          <p class="devlog-meta"><span class="devlog-tag">Ship #1</span><time datetime="2026-07-10">July 10, 2026</time></p>
           <h3>Ship #1 and all the bug reports</h3>
           <blockquote class="devlog-quote">“Since i made the first ship, i have gotten A LOT of bug reports, from the same guy. I want to thank this guy for actually using this and reporting all of these bugs! I still have not fixed all of them.”</blockquote>
           <p>One tester, Akupernog, filed report after report across v1.6.1 to v1.6.5 (14 closed and 6 open in this screenshot). Iron Ingot shipped with 12 devlogs, 57h 18m logged, a 19.31× multiplier, and 1,033 Stardust on Stardance. It's not my main focus anymore, but I still fix bugs and add things when I can.</p>
@@ -995,7 +961,6 @@
                 <span><i class="ai-swatch ai-swatch--human"></i>without AI <strong>34,799</strong></span>
               </div>
             </div>
-            <p class="ai-total-copy">About <strong>29,637</strong> of <strong>64,436</strong> tracked lines.</p>
           </div>
 
           <h4 class="ai-subhead">Where those lines live</h4>
@@ -1017,7 +982,6 @@
             <li><i class="ai-dot ai-seg--6"></i><span>headers &amp; generated files</span><em>7%</em><strong>1,215</strong></li>
             <li><i class="ai-dot ai-seg--7"></i><span>smaller files</span><em>7%</em><strong>1,234</strong></li>
           </ul>
-          <p class="ai-chart-foot">Vendored zlib and cJSON are excluded since they're third-party code. Files under 60 estimated AI lines are grouped at the bottom.</p>
         </div>
       </div>
 
@@ -1029,10 +993,9 @@
               Your browser can't play this clip.
             </video>
           </div>
-          <figcaption>Survival portals, chests, and fluids from June 4.</figcaption>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 03</span><time datetime="2026-06-04">June 4, 2026</time><span>1h 57m logged</span></p>
+          <p class="devlog-meta"><span class="devlog-tag">Devlog 03</span><time datetime="2026-06-04">June 4, 2026</time></p>
           <h3>The LLM and the empty chest</h3>
           <blockquote class="devlog-quote">“i just left an LLM to debug stuff till it figured out why my Minecraft client was getting disconnected for a ‘invalid item id’ when opening an empty chest… Anyway turns out it was getting some garbage data and interpreting it as item data in a chest.”</blockquote>
           <p>One of the first times an LLM actually saved me hours on a weird protocol bug. Opening an empty chest kicked the client with an "invalid item id"—turned out mismatched data types were sending garbage bytes that the client tried to parse as an item.</p>
@@ -1132,8 +1095,6 @@
             </li>
           </ol>
         </div>
-        <p class="dep-legend"><span aria-hidden="true">→</span> arrows point to the step that depends on it. Click any card to jump back up.</p>
-        <p class="outro-sub">Throwing terrain away only works if generating it takes a few milliseconds, and a 24-slot cache only holds up if sections stay small. Each shortcut leans on the others—put together, they bring a 1.21.8 server down to about <strong>7 MB</strong>.</p>
         <div class="devlog-pair reveal">
           <aside class="devlog-card">
             <figure class="devlog-media">
@@ -1143,10 +1104,9 @@
                   Your browser can't play this clip.
                 </video>
               </div>
-              <figcaption>The final showcase video.</figcaption>
             </figure>
             <div class="devlog-copy">
-              <p class="devlog-meta"><span class="devlog-tag">Devlog 12</span><time datetime="2026-06-20">June 20, 2026</time><span>12h 19m logged</span></p>
+              <p class="devlog-meta"><span class="devlog-tag">Devlog 12</span><time datetime="2026-06-20">June 20, 2026</time></p>
               <h3>The last devlog</h3>
               <blockquote class="devlog-quote">“and so… with this last devlog… it ends. I will be honest, I am burnt out! So, i worked on getting a last stable build that makes survival viable on this server.”</blockquote>
               <p>The last 12h 19m went into testing and bug fixes for v1.6.1. You might still get kicked randomly, though you can usually log right back in, and security/anti-cheat are still missing. Wrapped up the devlogs with this showcase video.</p>
@@ -1162,10 +1122,9 @@
                   Your browser can't play this clip.
                 </video>
               </div>
-              <figcaption>One hour and twenty-five minutes of boats.</figcaption>
             </figure>
             <div class="devlog-copy">
-              <p class="devlog-meta"><span class="devlog-tag">Devlog 06</span><time datetime="2026-06-06">June 6, 2026</time><span>1h 25m logged</span></p>
+              <p class="devlog-meta"><span class="devlog-tag">Devlog 06</span><time datetime="2026-06-06">June 6, 2026</time></p>
               <h3>THE BOATS</h3>
               <blockquote class="devlog-quote">“THE BOATS. THE BOATS ARE GONNA GET ME. HEEEELP HEEEEEELP”</blockquote>
               <p>That is the whole devlog. 1h 25m of work and one sentence. The boats won.</p>
