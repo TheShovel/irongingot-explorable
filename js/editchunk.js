@@ -800,7 +800,7 @@
     var coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     if (coarse) {
       prompt.querySelector("strong").textContent = "Tap to play";
-      prompt.querySelector("span").textContent = "Drag to look · arrow buttons walk and jump · tap to break · hold to place";
+      prompt.querySelector("span").textContent = "Drag to look, arrow buttons walk and jump, tap to break, hold to place";
     }
   }
 

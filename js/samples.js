@@ -261,7 +261,7 @@
       out2d.textContent = String(target.s2d);
       out3d.textContent = target.s3d.toLocaleString("en-US");
       outSaved.textContent = target.saved + "×";
-      savedSmall.textContent = "8,192 → " + target.s3d.toLocaleString("en-US") + " at spacing " + current;
+      savedSmall.textContent = "8,192 to " + target.s3d.toLocaleString("en-US") + " at spacing " + current;
       return;
     }
     var start = performance.now();
@@ -275,7 +275,7 @@
       out2d.textContent = String(Math.round(shown.s2d));
       out3d.textContent = Math.round(shown.s3d).toLocaleString("en-US");
       outSaved.textContent = Math.round(shown.saved) + "×";
-      savedSmall.textContent = "8,192 → " + Math.round(shown.s3d).toLocaleString("en-US") + " at spacing " + current;
+      savedSmall.textContent = "8,192 to " + Math.round(shown.s3d).toLocaleString("en-US") + " at spacing " + current;
       if (t < 1) {
         tweenRaf = window.requestAnimationFrame(step);
       } else {
@@ -285,7 +285,7 @@
         out2d.textContent = String(target.s2d);
         out3d.textContent = target.s3d.toLocaleString("en-US");
         outSaved.textContent = target.saved + "×";
-        savedSmall.textContent = "8,192 → " + target.s3d.toLocaleString("en-US") + " at spacing " + current;
+        savedSmall.textContent = "8,192 to " + target.s3d.toLocaleString("en-US") + " at spacing " + current;
       }
     }
     tweenRaf = window.requestAnimationFrame(step);

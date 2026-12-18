@@ -424,7 +424,7 @@
     if (s.rss) {
       ramGhost.hidden = false;
       ramGhost.style.width = IG.clamp((s.rss / RAM_MAX) * 100, 0, 100).toFixed(2) + "%";
-      ramGhostLabel.textContent = "≈" + s.rss + " MB RSS incl. shared libs";
+      ramGhostLabel.textContent = "~" + s.rss + " MB RSS incl. shared libs";
     } else {
       ramGhost.hidden = true;
     }

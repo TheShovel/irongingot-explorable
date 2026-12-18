@@ -76,19 +76,7 @@
       <div class="vanilla-grid reveal">
         <div class="prose">
           <p>Palettes shrink the raw block arrays, but lighting, entities, block entities, generation buffers, the JVM itself, and extra players pile up fast. That's why most servers start with a few gigabytes of heap.</p>
-          <p>To get down to ~7 MB, I had to cut that cost piece by piece. Most of these tricks depend on each other:</p>
-        </div>
-        <div class="path-grid">
-          <a class="path-card" href="#regenerate"><span>1</span><h3>Stop storing terrain</h3><p>Regenerate unedited land from the seed and only keep player edits.</p></a>
-          <a class="path-card" href="#worldgen"><span>2</span><h3>Rebuild chunks on demand</h3><p>Shape height, carve caves, place ores, and add trees from coordinates.</p></a>
-          <a class="path-card" href="#edits"><span>3</span><h3>Save only the diff</h3><p>Store block changes, players, mobs, and modified block states.</p></a>
-          <a class="path-card" href="#factory"><span>4</span><h3>Don't hold the world in RAM</h3><p>Build a chunk, send it, and overwrite its slot for the next one.</p></a>
-          <a class="path-card" href="#sections"><span>5</span><h3>Skip uniform sections</h3><p>All-air and all-stone sections only need one value, not an array.</p></a>
-          <a class="path-card" href="#samples"><span>6</span><h3>Sample noise coarsely</h3><p>Evaluate a 4×4×4 grid and interpolate the blocks in between.</p></a>
-          <a class="path-card" href="#threads"><span>7</span><h3>Split up the threads</h3><p>Use a few small threads for streaming, generation, and sending.</p></a>
-          <a class="path-card" href="#packets"><span>8</span><h3>Queue outgoing packets</h3><p>Read on the socket loop, update state, and let sender threads flush replies.</p></a>
-          <a class="path-card" href="#wire"><span>9</span><h3>Shrink the wire format</h3><p>VarInts keep small numbers short and zlib compresses large packets.</p></a>
-          <a class="path-card" href="#memory"><span>10</span><h3>Drop the JVM</h3><p>Plain C, a static musl build, and small thread stacks.</p></a>
+          <p>To get down to ~7 MB, I had to cut that cost piece by piece.</p>
         </div>
       </div>
 
@@ -102,11 +90,9 @@
           </div>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 01</span><time datetime="2026-06-03">June 3, 2026</time></p>
           <h3>It started as a tiny fork</h3>
           <blockquote class="devlog-quote">“where it all starts… this is where the project is as of joining stardance! Been mainly working on making stuff easier to update and improving the build process so far. Next up: THE NETHER”</blockquote>
           <p>I started Iron Ingot by forking Bareiron, a tiny Minecraft server by PortalRunner. It couldn't do much yet, but it already spoke to a vanilla 1.21.8 client. Over the next 17 days and 12 devlogs, I built it out into a survival server while trying to keep it around 7 MB.</p>
-          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/1372" target="_blank" rel="noopener">read devlog 1 on Stardance <span aria-hidden="true">↗</span></a>
         </div>
       </aside>
 
@@ -242,7 +228,7 @@
             <button type="button" data-stage="4">Trees</button>
           </div>
           <div class="chunk-panel-actions">
-            <button class="btn btn--small btn--primary" id="chunkPlay" type="button"><span aria-hidden="true">▶</span> Play build</button>
+            <button class="btn btn--small btn--primary" id="chunkPlay" type="button"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3l8 5-8 5z" fill="currentColor"/></svg> Play build</button>
             <label class="check"><input type="checkbox" id="chunkCutaway"><span>Cutaway</span></label>
           </div>
           <h3 id="chunkStageTitle">Terrain shape</h3>
@@ -264,14 +250,9 @@
           </div>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 07</span><time datetime="2026-06-07">June 7, 2026</time></p>
           <h3>Fish, towers and a huge devlog</h3>
           <blockquote class="devlog-quote">“FISH! Fish mobs now spawn in water, and drop fish that you can cook… I also worked on nether structures! 2 different type of structures can now spawn in the nether: towers based on fortresses, and those places where the piglings live.”</blockquote>
           <p>Big update: fish with their own pathfinding, piglins with trading, underground strongholds with End portals, plus farming and bread. Two days later, devlog 8 added bows, ender pearls, the End, endermen, and dungeons with loot.</p>
-          <div class="devlog-links">
-            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/3838" target="_blank" rel="noopener">read devlog 7 <span aria-hidden="true">↗</span></a>
-            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/4847" target="_blank" rel="noopener">read devlog 8 <span aria-hidden="true">↗</span></a>
-          </div>
         </div>
       </aside>
 
@@ -286,11 +267,9 @@
             </div>
           </figure>
           <div class="devlog-copy">
-            <p class="devlog-meta"><span class="devlog-tag">Devlog 04</span><time datetime="2026-06-05">June 5, 2026</time></p>
             <h3>Structures before the Nether</h3>
             <blockquote class="devlog-quote">“to make the nether cool, i need some more systems in place! so i started working on structures!”</blockquote>
             <p>Villages and wooden tunnels started spawning around the world, with some structures adapting to the terrain underneath. Most of the time went into fighting the Minecraft client over chest and door data—one tiny mismatch and it immediately kicks you.</p>
-            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/2235" target="_blank" rel="noopener">read devlog 4 on Stardance <span aria-hidden="true">↗</span></a>
           </div>
         </aside>
 
@@ -304,11 +283,9 @@
             </div>
           </figure>
           <div class="devlog-copy">
-            <p class="devlog-meta"><span class="devlog-tag">Devlog 10</span><time datetime="2026-06-13">June 13, 2026</time></p>
             <h3>Real vanilla buildings from NBT</h3>
             <blockquote class="devlog-quote">“This took WAY longer than i thought, but… the server can now read and load vanilla buildings from the nbt data!!! Wohoo!!!”</blockquote>
             <p>The server could finally load real Minecraft structure files instead of only hand-coded ones. This update also added connected fences, glass panes, hanging lanterns, and villager jobs/outfits/trading, plus fixes for a few GitHub bug reports and better terrain blending.</p>
-            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/7211" target="_blank" rel="noopener">read devlog 10 on Stardance <span aria-hidden="true">↗</span></a>
           </div>
         </aside>
       </div>
@@ -331,13 +308,13 @@
           <div class="fps-crosshair" id="editCrosshair" aria-hidden="true"></div>
           <div class="fps-prompt" id="editPrompt">
             <strong>Click to play</strong>
-            <span>WASD move · Space jump · mouse look · left click breaks · right click places planks · Esc frees the mouse</span>
+            <span>WASD move, Space jump, mouse look, left click breaks, right click places planks, Esc frees the mouse</span>
           </div>
           <div class="fps-touch" id="editTouch">
-            <button type="button" data-key="KeyW" aria-label="Move forward">▲</button>
-            <button type="button" data-key="KeyA" aria-label="Strafe left">◀</button>
-            <button type="button" data-key="KeyS" aria-label="Move back">▼</button>
-            <button type="button" data-key="KeyD" aria-label="Strafe right">▶</button>
+            <button type="button" data-key="KeyW" aria-label="Move forward"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg></button>
+            <button type="button" data-key="KeyA" aria-label="Strafe left"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg></button>
+            <button type="button" data-key="KeyS" aria-label="Move back"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg></button>
+            <button type="button" data-key="KeyD" aria-label="Strafe right"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg></button>
             <button type="button" data-key="Space" aria-label="Jump">Jump</button>
           </div>
           <div class="stage-fallback" id="editFallback" hidden>
@@ -368,11 +345,9 @@
           </div>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 09</span><time datetime="2026-06-11">June 11, 2026</time></p>
           <h3>Dumping the old binary saves</h3>
           <blockquote class="devlog-quote">“i finally dumped the binary format that the original bareiron used for saving. It SUCKED. It was unreliable and hard to work with. So i just went to a json solution… This change also fixes a bug with chest data getting corrupted!”</blockquote>
           <p>Bareiron's binary save format kept corrupting chest data and was painful to debug. Switching to <code>world.json</code> fixed that and made saves easy to inspect. That same update added spiders, creepers, skeletons, shields, and sound packets.</p>
-          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/5925" target="_blank" rel="noopener">read devlog 9 on Stardance <span aria-hidden="true">↗</span></a>
         </div>
       </aside>
     </section>
@@ -408,9 +383,9 @@
           <div class="voxel-stage" id="voxelStage">
             <canvas id="voxelCanvas" width="1280" height="800" tabindex="0" role="img" aria-label="Interactive 3D voxel terrain made of grass, stone, sand, trees and water. Drag to orbit, scroll to zoom, or use the arrow keys."></canvas>
             <div class="stage-side">
-              <button type="button" class="icon-btn" id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
-              <button type="button" class="icon-btn" id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
-              <button type="button" class="icon-btn" id="resetView" aria-label="Reset camera" title="Reset camera">⌂</button>
+              <button type="button" class="icon-btn" id="zoomIn" aria-label="Zoom in" title="Zoom in"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></button>
+              <button type="button" class="icon-btn" id="zoomOut" aria-label="Zoom out" title="Zoom out"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></button>
+              <button type="button" class="icon-btn" id="resetView" aria-label="Reset camera" title="Reset camera"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8L8 3l5.5 5M4.5 7.5V13h7V7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg></button>
             </div>
             <div class="stage-fallback" id="webglFallback" hidden>
               <strong>WebGL 2 isn't available in this browser.</strong>
@@ -430,7 +405,7 @@
               <button type="button" data-radius="2" class="is-active" aria-pressed="true">5×5</button>
               <button type="button" data-radius="3">7×7</button>
             </div>
-            <button class="btn btn--small btn--primary" id="replayBuild" type="button"><span aria-hidden="true">▶</span> Replay build</button>
+            <button class="btn btn--small btn--primary" id="replayBuild" type="button"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3l8 5-8 5z" fill="currentColor"/></svg> Replay build</button>
             <button class="btn btn--small" id="toggleOrbit" type="button" aria-pressed="true">Orbit: on</button>
             <label class="check"><input type="checkbox" id="toggleBorders" checked><span>Chunk borders</span></label>
           </div>
@@ -546,7 +521,7 @@
               <div>
                 <span>Fewer calls</span>
                 <strong id="sampleSaved">64×</strong>
-                <small>8,192 → 128 at spacing 4</small>
+                <small>8,192 to 128 at spacing 4</small>
               </div>
             </div>
             <p class="sample-caption" id="sampleCaption">A 4×4×4 grid takes 64 samples per field and interpolates the other 4,032 positions. Shapes stay smooth without evaluating noise on every block.</p>
@@ -582,11 +557,9 @@
 
       <aside class="devlog-card reveal">
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 07</span><time datetime="2026-06-07">June 7, 2026</time></p>
           <h3>The CPU drop</h3>
           <blockquote class="devlog-quote">“And… last but not least, i reduced cpu usage by 70%!!!!! CRAZY!!! Yes the ram usage is still under 10mb, and now the cpu usage floats around 0.1 to 5% in intense situations.”</blockquote>
           <p>Cleaning up the hot paths cut CPU usage by 70% while keeping RAM under 10 MB, even after adding fish, Nether structures, piglins, and farming.</p>
-          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/3838" target="_blank" rel="noopener">read devlog 7 on Stardance <span aria-hidden="true">↗</span></a>
         </div>
       </aside>
     </section>
@@ -630,9 +603,9 @@
       </div>
 
       <div class="conn-states reveal" aria-label="Connection states">
-        <span>Handshake</span><i aria-hidden="true">→</i>
-        <span>Status or Login</span><i aria-hidden="true">→</i>
-        <span>Configuration</span><i aria-hidden="true">→</i>
+        <span>Handshake</span><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+        <span>Status or Login</span><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+        <span>Configuration</span><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
         <span class="is-current">Play</span>
       </div>
 
@@ -640,18 +613,18 @@
         <div class="arch-board">
           <div class="lab-top">
             <h3 class="lab-title">Packet flow</h3>
-            <button class="btn btn--small" id="archPlay" type="button"><span aria-hidden="true">▶</span> Send a packet</button>
+            <button class="btn btn--small" id="archPlay" type="button"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3l8 5-8 5z" fill="currentColor"/></svg> Send a packet</button>
           </div>
 
           <div class="arch-lane">
             <div class="arch-lane-head"><strong>Packet path</strong><span>client to server and back</span></div>
             <div class="arch-flow">
               <button type="button" class="arch-node" data-arch="client"><strong>Minecraft client</strong><small>protocol 772</small></button>
-              <span class="arch-arrow" aria-hidden="true">→</span>
+              <span class="arch-arrow" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></span>
               <button type="button" class="arch-node is-active" data-arch="socket" aria-pressed="true"><strong>Socket loop</strong><small>non-blocking sockets</small></button>
-              <span class="arch-arrow" aria-hidden="true">→</span>
+              <span class="arch-arrow" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></span>
               <button type="button" class="arch-node" data-arch="state"><strong>handlePacket()</strong><small>updates game state</small></button>
-              <span class="arch-arrow" aria-hidden="true">→</span>
+              <span class="arch-arrow" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></span>
               <button type="button" class="arch-node" data-arch="sender"><strong>Async sender</strong><small>queues outgoing packets</small></button>
             </div>
           </div>
@@ -669,10 +642,10 @@
             <div class="arch-lane-head"><strong>Chunk path</strong><span>generated on demand</span></div>
             <div class="arch-flow arch-flow--chunks">
               <button type="button" class="arch-node" data-arch="streamer"><strong>Chunk streamer</strong><small>checks visible chunks</small></button>
-              <span class="arch-arrow" aria-hidden="true">→</span>
+              <span class="arch-arrow" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></span>
               <button type="button" class="arch-node" data-arch="cache"><strong>LRU cache, 24 chunks</strong><small>small sections</small></button>
               <div class="arch-side-note">
-                <span class="side-arrow" aria-hidden="true">↖</span>
+                <span class="side-arrow" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 12.5L3.5 3.5M3.5 9.5V3.5h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></span>
                 <button type="button" class="arch-node arch-node--mini" data-arch="workers"><strong>Chunk workers, 1 to 6</strong><small>fill the same cache when idle</small></button>
               </div>
             </div>
@@ -701,11 +674,9 @@
           </div>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 11</span><time datetime="2026-06-15">June 15, 2026</time></p>
           <h3>Finally smooth multiplayer</h3>
           <blockquote class="devlog-quote">“but most importantly, a big change in the packet code that makes multiplayer incredibly smooth now.”</blockquote>
           <p>Most of June 15 went into rewriting how packets get queued and sent so multiplayer stopped feeling janky. The same update added the recipe book, item durability, underwater breathing, critical hits, and villager trading.</p>
-          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/7997" target="_blank" rel="noopener">read devlog 11 on Stardance <span aria-hidden="true">↗</span></a>
         </div>
       </aside>
     </section>
@@ -713,39 +684,7 @@
     <section class="chapter" id="wire">
       <div class="section-head reveal">
         <h2>9. Shrink the bytes on the wire</h2>
-        <p class="section-lead">Chunk packets eat up almost all the bandwidth. Minecraft's protocol keeps them smaller with VarInts for small numbers and zlib compression on any packet over 256 bytes after login.</p>
-      </div>
-
-      <div class="lab-card varint-lab reveal">
-        <h3>VarInts</h3>
-        <p class="lab-copy">Lengths, packet IDs, and chunk coordinates are sent as VarInts. Each byte carries 7 bits of the number, and the top bit flags whether another byte follows.</p>
-        <div class="varint-inputs">
-          <label class="field">
-            <span>value</span>
-            <input id="varintInput" type="number" min="0" max="2147483647" step="1" value="25565" inputmode="numeric">
-          </label>
-          <label class="range-field">
-            <span>slider</span>
-            <input id="varintRange" type="range" min="0" max="2097151" step="1" value="25565" aria-label="VarInt value slider">
-          </label>
-        </div>
-        <div class="varint-quick" id="varintQuick" role="group" aria-label="Example values">
-          <button type="button" data-v="127">127</button>
-          <button type="button" data-v="128">128</button>
-          <button type="button" data-v="300">300</button>
-          <button type="button" data-v="25565" class="is-active">25565</button>
-          <button type="button" data-v="2097151">2,097,151</button>
-          <button type="button" data-v="123456789">123,456,789</button>
-        </div>
-        <div class="varint-result">
-          <div class="byte-chips" id="varintBytes" aria-live="polite"></div>
-          <p class="varint-meta" id="varintMeta"></p>
-        </div>
-        <div class="frame-diagram" aria-hidden="true">
-          <span class="frame-len">VarInt length</span>
-          <span class="frame-id">VarInt packet ID</span>
-          <span class="frame-payload">payload, zlib compressed after login when over 256 bytes</span>
-        </div>
+        <p class="section-lead">Chunk packets eat up almost all the bandwidth. Minecraft's protocol keeps them smaller with zlib compression on any packet over 256 bytes after login.</p>
       </div>
 
       <div class="compress-lab lab-card reveal" id="compressLab">
@@ -797,7 +736,7 @@
         </div>
         <div class="ram-track" id="ramTrack">
           <div class="ram-bar" id="ramBar"><span id="ramBarLabel">4.2 MB</span></div>
-          <div class="ram-ghost" id="ramGhost" hidden><span id="ramGhostLabel">≈13 MB RSS incl. shared libs</span></div>
+          <div class="ram-ghost" id="ramGhost" hidden><span id="ramGhostLabel">~13 MB RSS incl. shared libs</span></div>
           <div class="ram-limit" aria-hidden="true"><span>10 MB budget</span></div>
           <div class="ram-ticks" aria-hidden="true"><span>0</span><span>5</span><span>10</span><span>14 MB</span></div>
         </div>
@@ -821,11 +760,9 @@
             </div>
           </figure>
           <div class="devlog-copy">
-            <p class="devlog-meta"><span class="devlog-tag">Devlog 02</span><time datetime="2026-06-04">June 4, 2026</time></p>
             <h3>Still 7 MB somehow</h3>
             <blockquote class="devlog-quote">“This server still running on 7mb of ram btw B) AND IM DOING MY BEST TO KEEP IT THAT WAY!!!! :3”</blockquote>
             <p>Added flint and steel, the Nether, creative mode, and noclip. You couldn't build a portal in survival yet since obsidian and flint weren't obtainable, but the whole thing was still sitting around 7 MB.</p>
-            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/1874" target="_blank" rel="noopener">read devlog 2 on Stardance <span aria-hidden="true">↗</span></a>
           </div>
         </aside>
 
@@ -839,11 +776,9 @@
             </div>
           </figure>
           <div class="devlog-copy">
-            <p class="devlog-meta"><span class="devlog-tag">Devlog 05</span><time datetime="2026-06-05">June 5, 2026</time></p>
             <h3>The musl segfault</h3>
             <blockquote class="devlog-quote">“most of the time i spent was fixing a segmentation fault caused by musl. It took me so long… Turns out, it was just a memory allocation bug.”</blockquote>
             <p>The static musl build kept crashing whenever a player joined, while glibc let it slide. Turned out to be a bad memory allocation bug. After fixing it, I added per-chunk lighting in the Nether—it leaves visible seams along chunk borders, which was a deliberate tradeoff to stay near 7 MB.</p>
-            <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/2448" target="_blank" rel="noopener">read devlog 5 on Stardance <span aria-hidden="true">↗</span></a>
           </div>
         </aside>
       </div>
@@ -857,7 +792,7 @@
 
       <div class="limits-grid reveal">
         <article class="limit-card limit-card--keep">
-          <span class="limit-icon" aria-hidden="true">+</span>
+          <span class="limit-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></span>
           <h3>What works</h3>
           <p>Playable survival on a vanilla 1.21.8 client.</p>
           <ul>
@@ -869,7 +804,7 @@
           </ul>
         </article>
         <article class="limit-card limit-card--drop">
-          <span class="limit-icon" aria-hidden="true">×</span>
+          <span class="limit-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/></svg></span>
           <h3>What's missing</h3>
           <p>Stuff that would add heavy state or simulation.</p>
           <ul>
@@ -880,7 +815,7 @@
           </ul>
         </article>
         <article class="limit-card limit-card--cost">
-          <span class="limit-icon" aria-hidden="true">↗</span>
+          <span class="limit-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></span>
           <h3>What grows memory</h3>
           <p>Low by default, not capped at 7 MB forever.</p>
           <ul>
@@ -901,11 +836,9 @@
           </div>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 08</span><time datetime="2026-06-09">June 9, 2026</time></p>
           <h3>Bows, pearls and the End</h3>
           <blockquote class="devlog-quote">“Bows, with arrows that get shot with proper physics, and also get stuck to the ground if you miss! Ender pearls! They are… ender pearls! They teleport you.”</blockquote>
           <p>Added bows with arrows that stick into blocks, ender pearls, the End with endermen, and dungeons with zombies and loot chests.</p>
-          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/4847" target="_blank" rel="noopener">read devlog 8 on Stardance <span aria-hidden="true">↗</span></a>
         </div>
       </aside>
 
@@ -916,11 +849,9 @@
           </div>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Ship #1</span><time datetime="2026-07-10">July 10, 2026</time></p>
           <h3>Ship #1 and all the bug reports</h3>
           <blockquote class="devlog-quote">“Since i made the first ship, i have gotten A LOT of bug reports, from the same guy. I want to thank this guy for actually using this and reporting all of these bugs! I still have not fixed all of them.”</blockquote>
           <p>One tester, Akupernog, filed report after report across v1.6.1 to v1.6.5 (14 closed and 6 open in this screenshot). Iron Ingot shipped with 12 devlogs, 57h 18m logged, a 19.31× multiplier, and 1,033 Stardust on Stardance. It's not my main focus anymore, but I still fix bugs and add things when I can.</p>
-          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/21919" target="_blank" rel="noopener">read the Ship #1 post <span aria-hidden="true">↗</span></a>
         </div>
       </aside>
     </section>
@@ -995,11 +926,9 @@
           </div>
         </figure>
         <div class="devlog-copy">
-          <p class="devlog-meta"><span class="devlog-tag">Devlog 03</span><time datetime="2026-06-04">June 4, 2026</time></p>
           <h3>The LLM and the empty chest</h3>
           <blockquote class="devlog-quote">“i just left an LLM to debug stuff till it figured out why my Minecraft client was getting disconnected for a ‘invalid item id’ when opening an empty chest… Anyway turns out it was getting some garbage data and interpreting it as item data in a chest.”</blockquote>
           <p>One of the first times an LLM actually saved me hours on a weird protocol bug. Opening an empty chest kicked the client with an "invalid item id"—turned out mismatched data types were sending garbage bytes that the client tried to parse as an item.</p>
-          <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/1978" target="_blank" rel="noopener">read devlog 3 on Stardance <span aria-hidden="true">↗</span></a>
         </div>
       </aside>
     </section>
@@ -1106,11 +1035,9 @@
               </div>
             </figure>
             <div class="devlog-copy">
-              <p class="devlog-meta"><span class="devlog-tag">Devlog 12</span><time datetime="2026-06-20">June 20, 2026</time></p>
               <h3>The last devlog</h3>
               <blockquote class="devlog-quote">“and so… with this last devlog… it ends. I will be honest, I am burnt out! So, i worked on getting a last stable build that makes survival viable on this server.”</blockquote>
               <p>The last 12h 19m went into testing and bug fixes for v1.6.1. You might still get kicked randomly, though you can usually log right back in, and security/anti-cheat are still missing. Wrapped up the devlogs with this showcase video.</p>
-              <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/10671" target="_blank" rel="noopener">read devlog 12 on Stardance <span aria-hidden="true">↗</span></a>
             </div>
           </aside>
 
@@ -1124,19 +1051,17 @@
               </div>
             </figure>
             <div class="devlog-copy">
-              <p class="devlog-meta"><span class="devlog-tag">Devlog 06</span><time datetime="2026-06-06">June 6, 2026</time></p>
               <h3>THE BOATS</h3>
               <blockquote class="devlog-quote">“THE BOATS. THE BOATS ARE GONNA GET ME. HEEEELP HEEEEEELP”</blockquote>
               <p>That is the whole devlog. 1h 25m of work and one sentence. The boats won.</p>
-              <a class="devlog-link" href="https://stardance.hackclub.com/projects/6494/devlogs/3141" target="_blank" rel="noopener">read devlog 6 on Stardance <span aria-hidden="true">↗</span></a>
             </div>
           </aside>
         </div>
 
         <div class="outro-actions">
-          <a class="btn btn--primary" href="https://github.com/TheShovel/irongingot" target="_blank" rel="noopener">Source on GitHub <span aria-hidden="true">↗</span></a>
-          <a class="btn" href="https://theshovel.rocks/irongingot/" target="_blank" rel="noopener">Iron Ingot homepage <span aria-hidden="true">↗</span></a>
-          <a class="btn" href="https://stardance.hackclub.com/projects/6494" target="_blank" rel="noopener">All devlogs on Stardance <span aria-hidden="true">↗</span></a>
+          <a class="btn btn--primary" href="https://github.com/TheShovel/irongingot" target="_blank" rel="noopener">Source on GitHub <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+          <a class="btn" href="https://theshovel.rocks/irongingot/" target="_blank" rel="noopener">Iron Ingot homepage <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+          <a class="btn" href="https://stardance.hackclub.com/projects/6494" target="_blank" rel="noopener">All devlogs on Stardance <svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
         </div>
       </div>
     </section>

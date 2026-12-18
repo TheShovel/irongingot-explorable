@@ -82,7 +82,7 @@
     if (!playBtn) {
       return;
     }
-    playBtn.innerHTML = playing ? '<span aria-hidden="true">■</span> Stop' : '<span aria-hidden="true">▶</span> Play build';
+    playBtn.innerHTML = playing ? '<svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" fill="currentColor"/></svg> Stop' : '<svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3l8 5-8 5z" fill="currentColor"/></svg> Play build';
   }
 
   function stopPlay() {
