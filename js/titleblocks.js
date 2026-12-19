@@ -37,241 +37,28 @@
     return [lx / len, ly / len, lz / len];
   })();
 
-  function hash(x, y, seed) {
-    var h = Math.imul(x + 37, 374761393) ^ Math.imul(y + 17, 668265263) ^ Math.imul(seed || 1, 1442695041);
-    h = (h ^ (h >>> 13)) >>> 0;
-    h = Math.imul(h, 1274126177) >>> 0;
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-  }
-
-  function makeCanvas() {
-    var c = document.createElement("canvas");
-    c.width = 16;
-    c.height = 16;
-    return c;
-  }
-
-  function fillNoise(ctx, colors, seed, x0, y0, w, h) {
-    x0 = x0 || 0;
-    y0 = y0 || 0;
-    w = w || 16;
-    h = h || 16;
-    for (var y = y0; y < y0 + h; y++) {
-      for (var x = x0; x < x0 + w; x++) {
-        var idx = Math.floor(hash(x, y, seed) * colors.length) % colors.length;
-        ctx.fillStyle = colors[idx];
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-  }
-
-  function px(ctx, x, y, color, w, h) {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w || 1, h || 1);
-  }
-
-  function buildTexture(kind, face, seed) {
-    var c = makeCanvas();
-    var ctx = c.getContext("2d");
-    var dirt = ["#6e4d34", "#5b3e28", "#7d5a3e", "#4d3320"];
-    var grass = ["#5da13b", "#6cb546", "#4c8a2e", "#7ec850"];
-    var stone = ["#6c6e70", "#7c7e80", "#5c5e60", "#8a8c8e"];
-    var cobble = ["#686a6d", "#56585b", "#7c7e82", "#4b4d50"];
-    var oak = ["#a67b4b", "#8c6339", "#b68957", "#966d41"];
-
-    if (kind === "grass") {
-      if (face === "top") {
-        fillNoise(ctx, grass, seed);
-      } else if (face === "bottom") {
-        fillNoise(ctx, dirt, seed + 5);
-      } else {
-        fillNoise(ctx, dirt, seed + 9);
-        for (var x = 0; x < 16; x++) {
-          var drop = 3 + Math.floor(hash(x, 2, seed + 13) * 3);
-          for (var y = 0; y < drop; y++) {
-            var g = grass[Math.floor(hash(x, y, seed + 21) * grass.length)];
-            px(ctx, x, y, g);
-          }
-          px(ctx, x, drop, "#416c27");
-        }
-      }
-    } else if (kind === "oak_log") {
-      if (face === "top" || face === "bottom") {
-        fillNoise(ctx, ["#4b3722", "#5c4329"], seed);
-        px(ctx, 1, 1, "#b8915c", 14, 14);
-        px(ctx, 2, 2, "#9c7747", 12, 12);
-        px(ctx, 3, 3, "#cfb07a", 10, 10);
-        px(ctx, 4, 4, "#a67f4d", 8, 8);
-        px(ctx, 5, 5, "#c4a068", 6, 6);
-        px(ctx, 6, 6, "#8c693c", 4, 4);
-        px(ctx, 7, 7, "#b8915c", 2, 2);
-      } else {
-        for (var lx = 0; lx < 16; lx++) {
-          var col = ["#5c4329", "#4b3722", "#6b4f32", "#3d2b19"][lx % 4];
-          for (var ly = 0; ly < 16; ly++) {
-            px(ctx, lx, ly, hash(lx, ly, seed) > 0.7 ? "#3d2b19" : col);
-          }
-        }
-      }
-    } else if (kind === "diamond_ore") {
-      fillNoise(ctx, stone, seed);
-      var spots = [[3, 3], [4, 4], [10, 2], [11, 3], [6, 9], [7, 10], [11, 11], [12, 10], [2, 12]];
-      for (var i = 0; i < spots.length; i++) {
-        var sx = (spots[i][0] + seed) % 14 + 1;
-        var sy = (spots[i][1] + seed * 3) % 14 + 1;
-        px(ctx, sx, sy, "#2ba8a2", 2, 2);
-        px(ctx, sx, sy, "#5ce0d8", 1, 2);
-        px(ctx, sx, sy, "#9df7f1", 1, 1);
-      }
-    } else if (kind === "crafting_table") {
-      if (face === "top") {
-        fillNoise(ctx, oak, seed);
-        px(ctx, 2, 2, "#4a321d", 12, 12);
-        for (var gx = 0; gx < 3; gx++) {
-          for (var gy = 0; gy < 3; gy++) {
-            px(ctx, 3 + gx * 4, 3 + gy * 4, "#b68957", 3, 3);
-          }
-        }
-      } else if (face === "bottom") {
-        fillNoise(ctx, oak, seed + 3);
-        px(ctx, 0, 7, "#6b4927", 16, 1);
-        px(ctx, 0, 15, "#6b4927", 16, 1);
-      } else {
-        fillNoise(ctx, oak, seed + 4);
-        px(ctx, 0, 0, "#5c3d20", 16, 2);
-        px(ctx, 0, 0, "#5c3d20", 2, 16);
-        px(ctx, 14, 0, "#5c3d20", 2, 16);
-        px(ctx, 0, 14, "#5c3d20", 16, 2);
-        px(ctx, 4, 4, "#4a321d", 8, 8);
-        px(ctx, 5, 5, "#b68957", 6, 6);
-        px(ctx, 6, 6, "#8c969c", 2, 4);
-        px(ctx, 9, 6, "#8c969c", 1, 4);
-        px(ctx, 5, 10, "#3b2816", 6, 1);
-      }
-    } else if (kind === "chest") {
-      fillNoise(ctx, ["#9e7036", "#875c28", "#b58344"], seed);
-      px(ctx, 0, 0, "#382510", 16, 1);
-      px(ctx, 0, 15, "#382510", 16, 1);
-      px(ctx, 0, 0, "#382510", 1, 16);
-      px(ctx, 15, 0, "#382510", 1, 16);
-      if (face !== "top" && face !== "bottom") {
-        px(ctx, 0, 5, "#241608", 16, 1);
-        if (face === "front") {
-          px(ctx, 6, 3, "#9c7c28", 4, 5);
-          px(ctx, 7, 4, "#e8c65a", 2, 3);
-          px(ctx, 7, 4, "#f7e28b", 1, 1);
-        }
-      }
-    } else if (kind === "iron_block") {
-      fillNoise(ctx, ["#d8dadc", "#dfe1e3", "#cfd2d5"], seed);
-      px(ctx, 0, 0, "#f4f6f8", 16, 1);
-      px(ctx, 0, 0, "#f4f6f8", 1, 16);
-      px(ctx, 0, 15, "#989ca0", 16, 1);
-      px(ctx, 15, 0, "#989ca0", 1, 16);
-      px(ctx, 2, 2, "#b4b8bc", 12, 1);
-      px(ctx, 2, 2, "#b4b8bc", 1, 12);
-      px(ctx, 2, 13, "#eef0f2", 12, 1);
-      px(ctx, 13, 2, "#eef0f2", 1, 12);
-    } else if (kind === "emerald_block") {
-      fillNoise(ctx, ["#2ca64a", "#38b856", "#23913e"], seed);
-      px(ctx, 0, 0, "#8cf0a0", 16, 1);
-      px(ctx, 0, 0, "#8cf0a0", 1, 16);
-      px(ctx, 0, 15, "#19702e", 16, 1);
-      px(ctx, 15, 0, "#19702e", 1, 16);
-      px(ctx, 3, 3, "#58d874", 10, 10);
-      px(ctx, 4, 4, "#23913e", 8, 8);
-      px(ctx, 5, 5, "#8cf0a0", 6, 6);
-      px(ctx, 6, 6, "#b6f7c4", 4, 4);
-      px(ctx, 7, 7, "#e2ffea", 2, 2);
-    } else if (kind === "furnace") {
-      if (face === "top") {
-        fillNoise(ctx, stone, seed);
-        px(ctx, 2, 2, "#4c4e50", 12, 12);
-        px(ctx, 4, 4, "#66686a", 8, 8);
-      } else if (face === "front") {
-        fillNoise(ctx, cobble, seed + 2);
-        px(ctx, 3, 2, "#3a3c3e", 10, 4);
-        px(ctx, 4, 3, "#1f2022", 8, 2);
-        px(ctx, 3, 8, "#26282a", 10, 7);
-        px(ctx, 4, 9, "#d94814", 8, 5);
-        px(ctx, 5, 10, "#ff8c28", 6, 4);
-        px(ctx, 6, 11, "#ffd24c", 4, 2);
-      } else {
-        fillNoise(ctx, cobble, seed + 7);
-      }
-    } else if (kind === "observer") {
-      fillNoise(ctx, ["#585a5e", "#6a6c70", "#4b4d50"], seed);
-      if (face === "front") {
-        px(ctx, 2, 4, "#2b2d30", 12, 2);
-        px(ctx, 3, 6, "#d8dade", 3, 2);
-        px(ctx, 10, 6, "#d8dade", 3, 2);
-        px(ctx, 4, 6, "#1f2124", 1, 2);
-        px(ctx, 11, 6, "#1f2124", 1, 2);
-        px(ctx, 6, 10, "#2b2d30", 4, 3);
-        px(ctx, 7, 11, "#e03e36", 2, 2);
-        px(ctx, 7, 11, "#ff7a70", 1, 1);
-      } else if (face === "back") {
-        px(ctx, 5, 5, "#2b2d30", 6, 6);
-        px(ctx, 6, 6, "#d9382e", 4, 4);
-        px(ctx, 7, 7, "#ff7a70", 2, 2);
-      } else if (face === "top") {
-        px(ctx, 6, 3, "#2b2d30", 4, 10);
-        px(ctx, 5, 9, "#2b2d30", 6, 2);
-        px(ctx, 4, 8, "#2b2d30", 8, 1);
-      } else {
-        px(ctx, 2, 7, "#2b2d30", 12, 2);
-      }
-    } else if (kind === "piston") {
-      if (face === "top") {
-        fillNoise(ctx, ["#b38652", "#8c6438", "#c99c66"], seed);
-        px(ctx, 2, 2, "#755129", 12, 12);
-        px(ctx, 3, 3, "#b38652", 10, 10);
-      } else if (face === "bottom") {
-        fillNoise(ctx, cobble, seed + 4);
-      } else {
-        fillNoise(ctx, cobble, seed + 6);
-        fillNoise(ctx, ["#b38652", "#c99c66", "#8c6438"], seed + 1, 0, 0, 16, 4);
-        px(ctx, 0, 4, "#aeb2b6", 16, 2);
-        px(ctx, 0, 6, "#46484b", 16, 1);
-      }
-    } else if (kind === "bedrock") {
-      fillNoise(ctx, ["#26282a", "#3c3f42", "#565a5e", "#18191b", "#474a4e"], seed);
-    } else if (kind === "tnt") {
-      if (face === "top" || face === "bottom") {
-        fillNoise(ctx, ["#b83428", "#8f241b", "#3a1a14"], seed);
-        px(ctx, 6, 6, "#dcdcdc", 4, 4);
-        px(ctx, 7, 7, "#262626", 2, 2);
-      } else {
-        for (var tx = 0; tx < 16; tx++) {
-          var tc = tx % 2 === 0 ? "#c4382b" : "#a32a20";
-          px(ctx, tx, 0, tc, 1, 16);
-        }
-        px(ctx, 0, 5, "#ececec", 16, 6);
-        // Pixel TNT lettering
-        px(ctx, 2, 6, "#181818", 3, 1);
-        px(ctx, 3, 6, "#181818", 1, 4);
-        px(ctx, 6, 6, "#181818", 1, 4);
-        px(ctx, 7, 7, "#181818", 1, 1);
-        px(ctx, 8, 8, "#181818", 1, 1);
-        px(ctx, 9, 6, "#181818", 1, 4);
-        px(ctx, 11, 6, "#181818", 3, 1);
-        px(ctx, 12, 6, "#181818", 1, 4);
-      }
-    } else if (kind === "command_block") {
-      fillNoise(ctx, ["#b37452", "#9e6242", "#8c563a"], seed);
-      px(ctx, 0, 0, "#593624", 16, 1);
-      px(ctx, 0, 15, "#593624", 16, 1);
-      px(ctx, 0, 0, "#593624", 1, 16);
-      px(ctx, 15, 0, "#593624", 1, 16);
-      px(ctx, 3, 3, "#3b2a22", 10, 10);
-      px(ctx, 5, 5, "#5ce0d8", 2, 2);
-      px(ctx, 9, 5, "#7ec850", 2, 2);
-      px(ctx, 7, 7, "#b6e3a0", 2, 2);
-      px(ctx, 5, 9, "#7ec850", 2, 2);
-      px(ctx, 9, 9, "#5ce0d8", 2, 2);
-    }
-
-    return c.toDataURL();
+  // Vanilla Minecraft block textures extracted from the 1.21.8 client jar.
+  // Faces map to per-block 16x16 PNGs in the blocks asset folder.
+  function blockFaces(kind) {
+    var all = function (file) {
+      return { front: file, back: file, left: file, right: file, top: file, bottom: file };
+    };
+    var F = {
+      grass: { front: 'grass_side.png', back: 'grass_side.png', left: 'grass_side.png', right: 'grass_side.png', top: 'grass_top.png', bottom: 'grass_bottom.png' },
+      oak_log: { front: 'oak_log_side.png', back: 'oak_log_side.png', left: 'oak_log_side.png', right: 'oak_log_side.png', top: 'oak_log_top.png', bottom: 'oak_log_top.png' },
+      diamond_ore: all('diamond_ore.png'),
+      crafting_table: { front: 'crafting_table_front.png', back: 'crafting_table_side.png', left: 'crafting_table_front.png', right: 'crafting_table_side.png', top: 'crafting_table_top.png', bottom: 'crafting_table_bottom.png' },
+      chest: { front: 'chest_front.png', back: 'chest_back.png', left: 'chest_side.png', right: 'chest_side.png', top: 'chest_top.png', bottom: 'chest_bottom.png' },
+      iron_block: all('iron_block.png'),
+      emerald_block: all('emerald_block.png'),
+      furnace: { front: 'furnace_front.png', back: 'furnace_side.png', left: 'furnace_side.png', right: 'furnace_side.png', top: 'furnace_top.png', bottom: 'furnace_top.png' },
+      observer: { front: 'observer_front.png', back: 'observer_back.png', left: 'observer_side.png', right: 'observer_side.png', top: 'observer_top.png', bottom: 'observer_back.png' },
+      piston: { front: 'piston_side.png', back: 'piston_side.png', left: 'piston_side.png', right: 'piston_side.png', top: 'piston_top.png', bottom: 'piston_bottom.png' },
+      bedrock: all('bedrock.png'),
+      tnt: { front: 'tnt_side.png', back: 'tnt_side.png', left: 'tnt_side.png', right: 'tnt_side.png', top: 'tnt_top.png', bottom: 'tnt_bottom.png' },
+      command_block: { front: 'command_block_front.png', back: 'command_block_back.png', left: 'command_block_side.png', right: 'command_block_side.png', top: 'command_block_side.png', bottom: 'command_block_side.png' },
+    };
+    return F[kind] || F.grass;
   }
 
   function rotateNormal(n, rx, ry) {
@@ -326,10 +113,11 @@
     cube.className = "mc-cube";
 
     var faces = {};
-    ["front", "back", "right", "left", "top", "bottom"].forEach(function (faceName, fi) {
+    var textures = blockFaces(spec.kind);
+    ["front", "back", "right", "left", "top", "bottom"].forEach(function (faceName) {
       var f = document.createElement("div");
       f.className = "mc-face mc-face--" + faceName;
-      f.style.backgroundImage = "url(" + buildTexture(spec.kind, faceName, index * 19 + fi * 7 + 1) + ")";
+      f.style.backgroundImage = "url(assets/blocks/" + textures[faceName] + ")";
       cube.appendChild(f);
       faces[faceName] = f;
     });
@@ -348,7 +136,7 @@
       spec: spec,
       visible: false,
       rx: -24,
-      ry: 36 + index * 22,
+      ry: spec.kind === "chest" ? -14 : 36 + index * 22,
       vx: 0,
       vy: 0,
       bounce: 0,
